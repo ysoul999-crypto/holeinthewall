@@ -41,8 +41,9 @@ export class BeatEngine {
   private beatsPerWall = 8;
   private speedMultiplier = 1.0;
 
-  // Wall cycle timing anchored strictly to audioContext.currentTime
+  // Wall cycle timing anchored to audioContext.currentTime (with performance.now() fallback if suspended)
   private wallStartTime = 0;
+  private wallStartPerfMs = 0;
   private wallDurationSec = 4.8;
   private wallActive = false;
 
@@ -147,7 +148,9 @@ export class BeatEngine {
   }
 
   public getCurrentTime(): number {
-    return this.ctx ? this.ctx.currentTime : performance.now() / 1000;
+    return this.ctx && this.ctx.state === 'running'
+      ? this.ctx.currentTime
+      : performance.now() / 1000;
   }
 
   public setVolumes(bgmVol: number, sfxVol: number, bgmMuted: boolean, sfxMuted: boolean): void {
@@ -202,11 +205,15 @@ export class BeatEngine {
    * Returns exact duration in seconds.
    */
   public startWallCycle(beatsPerWall: number, speedMultiplier = 1.0): number {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
     this.beatsPerWall = beatsPerWall;
     this.speedMultiplier = speedMultiplier;
     const beatSec = 60 / (this.bpm * speedMultiplier);
     this.wallDurationSec = beatsPerWall * beatSec;
     this.wallStartTime = this.getCurrentTime();
+    this.wallStartPerfMs = performance.now();
     this.wallActive = true;
     this.lastNotifiedBeat = -1;
     return this.wallDurationSec;
@@ -223,7 +230,10 @@ export class BeatEngine {
     if (!this.wallActive) {
       return { progress: 0, scale: 0.2, remainingBeats: this.beatsPerWall };
     }
-    const elapsed = Math.max(0, this.getCurrentTime() - this.wallStartTime);
+    const elapsed =
+      this.ctx && this.ctx.state === 'running'
+        ? Math.max(0, this.ctx.currentTime - this.wallStartTime)
+        : Math.max(0, (performance.now() - this.wallStartPerfMs) / 1000);
     const progress = elapsed / Math.max(0.2, this.wallDurationSec);
     const scale = 0.2 + progress * 0.8;
     const beatSec = this.wallDurationSec / this.beatsPerWall;

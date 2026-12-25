@@ -115,16 +115,16 @@ export class WallRenderer {
     const railRightBotX = canvasW * 0.90;
     const trackTopY = horizonY + archH * 0.55;
 
-    // Turquoise Swimming Pool flanking & below the runway (100% solid)
+    // Turquoise Swimming Pool flanking & below the runway (semi-transparent)
     const poolGrad = ctx.createLinearGradient(0, poolTopY - 40, 0, canvasH);
-    poolGrad.addColorStop(0, '#0891b2');
-    poolGrad.addColorStop(0.5, '#0e7490');
-    poolGrad.addColorStop(1, '#0f172a');
+    poolGrad.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
+    poolGrad.addColorStop(0.5, 'rgba(14, 116, 144, 0.62)');
+    poolGrad.addColorStop(1, 'rgba(15, 23, 42, 0.85)');
     ctx.fillStyle = poolGrad;
     ctx.fillRect(0, poolTopY - 30, canvasW, canvasH - (poolTopY - 30));
 
     // Animated water ripples
-    ctx.strokeStyle = 'rgba(165, 243, 252, 0.45)';
+    ctx.strokeStyle = 'rgba(165, 243, 252, 0.38)';
     ctx.lineWidth = 2;
     for (let r = 0; r < 4; r++) {
       const ry = poolTopY - 12 + r * 24;
@@ -137,10 +137,10 @@ export class WallRenderer {
       ctx.stroke();
     }
 
-    // Raised 3D Perspective Runway Surface (100% solid opaque floor)
+    // Raised 3D Perspective Runway Surface (semi-transparent so player legs stay visible)
     const runwayGrad = ctx.createLinearGradient(0, trackTopY, 0, canvasH);
-    runwayGrad.addColorStop(0, '#334155');
-    runwayGrad.addColorStop(1, '#1e293b');
+    runwayGrad.addColorStop(0, 'rgba(30, 41, 59, 0.45)');
+    runwayGrad.addColorStop(1, 'rgba(15, 23, 42, 0.65)');
     ctx.fillStyle = runwayGrad;
     ctx.beginPath();
     ctx.moveTo(railLeftTopX, trackTopY);
@@ -223,11 +223,11 @@ export class WallRenderer {
     drawRail(railLeftTopX, railLeftBotX, -1);
     drawRail(railRightTopX, railRightBotX, 1);
 
-    // 6. Player Standing Stage Deck (100% solid opaque platform with yellow/red studio trim)
+    // 6. Player Standing Stage Deck (semi-transparent platform with yellow/red studio trim)
     const deckW = canvasW * 0.56;
     const deckX = cx - deckW / 2;
     const deckY = canvasH * 0.87;
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.84)';
     ctx.beginPath();
     ctx.moveTo(deckX + 24, deckY);
     ctx.lineTo(deckX + deckW - 24, deckY);
