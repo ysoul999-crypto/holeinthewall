@@ -1,0 +1,850 @@
+import {
+  ActiveSabotage,
+  FullGameMode,
+  GameSessionResult,
+  GameSettings,
+  JudgmentGrade,
+  OrbItem,
+  OrbKind,
+  PlayerRoundStats,
+  RankGrade,
+  SabotageType,
+  StageConfig,
+} from '../types/game';
+import { StageQuestion } from '../levels/types';
+import { generateStageDeck, getStageConfig } from '../levels';
+import { mirrorShapes, placeShapesInZone } from '../levels/poseBuilder';
+import { beatEngine } from '../audio/beatEngine';
+import { MASK_W, visionSegmenter } from '../vision/segmenter';
+import {
+  checkCalibrationReady,
+  checkDuoSafeguard,
+  checkOrbHits,
+  evaluateWallFit,
+  rasterizeWallMask,
+} from './collision';
+import { WallRenderer } from './wallRenderer';
+import { unlockStageUpTo } from '../storage/settings';
+
+export type SessionPhase =
+  | 'calibrating'
+  | 'stage_break'
+  | 'wall_countdown'
+  | 'playing'
+  | 'miss_freeze'
+  | 'finished';
+
+export interface HudSnapshot {
+  phase: SessionPhase;
+  mode: FullGameMode;
+  stageCfg: StageConfig;
+  questionIndex: number; // 0-based
+  totalQuestions: number; // 20 or Infinity
+  currentQuestion: StageQuestion | null;
+  nextQuestion: StageQuestion | null;
+  hideNextPreview: boolean;
+  p1: PlayerRoundStats;
+  p2: PlayerRoundStats | null;
+  activeSabotages: ActiveSabotage[];
+  lastJudgmentP1: { grade: JudgmentGrade; fitRate: number; pts: number; atMs: number } | null;
+  lastJudgmentP2: { grade: JudgmentGrade; fitRate: number; pts: number; atMs: number } | null;
+  duoWarning: string | null;
+  countdownText: string;
+  orbBanner: string | null;
+}
+
+function createInitialStats(): PlayerRoundStats {
+  return {
+    hp: 100,
+    maxHp: 100,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    sabotageEnergy: 0,
+    sabotageHits: 0,
+    orbSabotageHits: 0,
+    perfectCount: 0,
+    greatCount: 0,
+    goodCount: 0,
+    missCount: 0,
+    fitRates: [],
+  };
+}
+
+export function getComboMultiplier(combo: number): number {
+  if (combo >= 15) return 2.0;
+  if (combo >= 10) return 1.5;
+  if (combo >= 5) return 1.2;
+  return 1.0;
+}
+
+function computeRank(avgFitRate: number): RankGrade {
+  if (avgFitRate >= 90) return 'S';
+  if (avgFitRate >= 75) return 'A';
+  if (avgFitRate >= 60) return 'B';
+  return 'C';
+}
+
+const SABOTAGE_LABELS: Record<SabotageType, string> = {
+  speed_surge: '⚡ 牆速暴衝！',
+  mirror_hole: '🪞 洞口左右鏡像！',
+  short_preview: '👁️ NEXT 預覽縮短！',
+  tight_threshold: '🎯 判定門檻提高！',
+};
+
+export class GameSession {
+  public readonly mode: FullGameMode;
+  public readonly isDuo: boolean;
+  public readonly isChallenge: boolean;
+  public readonly isVersus: boolean;
+
+  private settings: GameSettings;
+  private startStage: number;
+  private currentStage: number;
+  private stageCfg: StageConfig;
+
+  private deck: StageQuestion[] = [];
+  private questionIdx = 0;
+  private totalCleared = 0;
+
+  private phase: SessionPhase = 'calibrating';
+  private calibHoldMs = 0;
+  private lastFrameMs = performance.now();
+  private countdownTimer = 0;
+
+  private p1: PlayerRoundStats = createInitialStats();
+  private p2: PlayerRoundStats | null = null;
+
+  private activeSabotages: ActiveSabotage[] = [];
+  private orbs: OrbItem[] = [];
+  private orbBanner: { text: string; untilMs: number } | null = null;
+  private nextOrbShieldBonus = 0;
+
+  private wallSolidMask: Uint8Array | null = null;
+  private missCollisionMask: Uint8Array | null = null;
+  private missFreezeUntilMs = 0;
+  private kickPulse = 1.0;
+  private screenShakeUntilMs = 0;
+  private flashColor: string | null = null;
+  private flashUntilMs = 0;
+
+  private lastJudgmentP1: HudSnapshot['lastJudgmentP1'] = null;
+  private lastJudgmentP2: HudSnapshot['lastJudgmentP2'] = null;
+  private duoWarning: string | null = null;
+
+  private renderer = new WallRenderer();
+  private onHudUpdate: (snap: HudSnapshot) => void;
+  private onFinish: (res: GameSessionResult) => void;
+
+  constructor(
+    mode: FullGameMode,
+    startStage: number,
+    settings: GameSettings,
+    onHudUpdate: (snap: HudSnapshot) => void,
+    onFinish: (res: GameSessionResult) => void,
+  ) {
+    this.mode = mode;
+    this.isDuo = mode.startsWith('duo-');
+    this.isChallenge = mode.endsWith('-challenge');
+    this.isVersus = mode === 'duo-versus';
+    this.startStage = startStage;
+    this.currentStage = startStage;
+    this.settings = settings;
+    this.stageCfg = getStageConfig(startStage);
+    this.onHudUpdate = onHudUpdate;
+    this.onFinish = onFinish;
+
+    if (this.isVersus) {
+      this.p2 = createInitialStats();
+    }
+
+    this.loadDeckForStage(this.currentStage);
+    beatEngine.setStageConfig(this.stageCfg);
+    beatEngine.setCallbacks(() => {
+      this.kickPulse = 1.045;
+    });
+  }
+
+  public updateSettings(settings: GameSettings): void {
+    this.settings = settings;
+  }
+
+  public skipCalibration(): void {
+    if (this.phase === 'calibrating' || this.phase === 'stage_break') {
+      this.beginCountdown();
+    }
+  }
+
+  private loadDeckForStage(stage: number): void {
+    this.currentStage = Math.min(8, stage);
+    this.stageCfg = getStageConfig(this.currentStage);
+    beatEngine.setStageConfig(this.stageCfg);
+    this.deck = generateStageDeck(this.currentStage, {
+      coopMode: this.mode === 'duo-challenge' || this.mode === 'duo-score',
+      versusMode: this.isVersus,
+      count: 20,
+    });
+    this.questionIdx = 0;
+  }
+
+  private beginCountdown(): void {
+    void beatEngine.startMusic();
+    this.beginWallCountdown();
+  }
+
+  private beginWallCountdown(): void {
+    const q = this.getActiveQuestionWithSabotage();
+    if (!q) {
+      this.finishSession();
+      return;
+    }
+    this.phase = 'wall_countdown';
+    this.countdownTimer = 0;
+    beatEngine.stopWallCycle();
+    beatEngine.playMarioKartCountdown();
+  }
+
+  private startNextWall(): void {
+    const q = this.getActiveQuestionWithSabotage();
+    if (!q) {
+      this.finishSession();
+      return;
+    }
+
+    this.phase = 'playing';
+    this.missCollisionMask = null;
+    this.nextOrbShieldBonus = 0;
+    this.renderer.prepareWallTexture(q, this.stageCfg, q.mirrored);
+    this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage === 1 ? 1.5 : 0);
+
+    // Check speed surge sabotage
+    const speedSab = this.activeSabotages.find((s) => s.type === 'speed_surge');
+    const speedMult = speedSab ? 1.24 + (this.currentStage >= 8 ? 0.1 : 0) : 1.0;
+
+    beatEngine.startWallCycle(this.stageCfg.beatsPerWall, speedMult);
+    this.spawnOrbsForWall();
+  }
+
+  private getActiveQuestionWithSabotage(): StageQuestion | null {
+    const base = this.deck[this.questionIdx];
+    if (!base) return null;
+
+    // Apply mirror_hole sabotage in Duo Versus if targeting P1 or P2
+    if (this.isVersus && base.p1Shapes && base.p2Shapes) {
+      const mirrorP1 = this.activeSabotages.some(
+        (s) => s.target === 'p1' && s.type === 'mirror_hole',
+      );
+      const mirrorP2 = this.activeSabotages.some(
+        (s) => s.target === 'p2' && s.type === 'mirror_hole',
+      );
+      if (mirrorP1 || mirrorP2) {
+        const p1s = mirrorP1 ? placeShapesInZone(mirrorShapes(base.p1Shapes, 0.26), 'p1', 1.0) : base.p1Shapes;
+        const p2s = mirrorP2 ? placeShapesInZone(mirrorShapes(base.p2Shapes, 0.74), 'p2', 1.0) : base.p2Shapes;
+        return {
+          ...base,
+          mirrored: true,
+          shapes: [...p1s, ...p2s],
+          p1Shapes: p1s,
+          p2Shapes: p2s,
+        };
+      }
+    }
+    return base;
+  }
+
+  private spawnOrbsForWall(): void {
+    this.orbs = [];
+    if (this.currentStage < this.settings.orbStartStage) return;
+
+    const count = Math.random() < 0.55 ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      let nx = 0.2 + Math.random() * 0.6;
+      if (this.isVersus) {
+        nx = i === 0 ? 0.14 + Math.random() * 0.24 : 0.62 + Math.random() * 0.24;
+      }
+      const ny = 0.24 + Math.random() * 0.45;
+      let kind: OrbKind = 'gold_bonus';
+      if (this.isVersus) {
+        kind = Math.random() < this.settings.decoyOrbRate ? 'red_decoy' : 'purple_sabotage';
+      } else {
+        kind = Math.random() < 0.4 ? 'green_shield' : 'gold_bonus';
+      }
+      this.orbs.push({
+        id: `orb_${Date.now()}_${i}`,
+        kind,
+        nx,
+        ny,
+        nr: 0.075,
+        spawnScale: 0.25 + i * 0.08,
+        expireScale: 0.80,
+        hit: false,
+      });
+    }
+  }
+
+  public tick(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    nextCanvas: HTMLCanvasElement | null,
+    nowMs: number,
+  ): void {
+    const dtMs = Math.min(100, nowMs - this.lastFrameMs);
+    this.lastFrameMs = nowMs;
+
+    // Decay kick pulse smoothly
+    this.kickPulse += (1.0 - this.kickPulse) * 0.18;
+
+    // Update segmentation mask
+    visionSegmenter.updateMask(nowMs, this.isDuo);
+    const playerMask = visionSegmenter.mask;
+
+    // Draw mirrored camera feed at 80% visibility
+    this.drawCameraBackground(ctx, canvasW, canvasH);
+
+    // Draw Brain Wall TV studio environment (pool, track rails, spotlights, deck)
+    this.renderer.renderStudioEnvironment(
+      ctx,
+      canvasW,
+      canvasH,
+      nowMs,
+      this.stageCfg.accentColor,
+      this.kickPulse,
+    );
+
+    // Screen shake transform during MISS freeze
+    ctx.save();
+    if (nowMs < this.screenShakeUntilMs) {
+      const mag = 12 * ((this.screenShakeUntilMs - nowMs) / 500);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    if (this.phase === 'calibrating' || this.phase === 'stage_break') {
+      const calib = checkCalibrationReady(playerMask, this.isDuo);
+      if (calib.ready) {
+        this.calibHoldMs += dtMs;
+        if (this.calibHoldMs >= 2000) {
+          this.beginCountdown();
+        }
+      } else {
+        this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 1.5);
+      }
+      const prefixHint =
+        this.phase === 'stage_break'
+          ? `休息時間！下一關：${this.stageCfg.title} — ${calib.hint}`
+          : `${this.stageCfg.title} — ${calib.hint}`;
+      this.renderer.renderCalibrationGuides(
+        ctx,
+        canvasW,
+        canvasH,
+        this.isDuo,
+        this.calibHoldMs / 2000,
+        prefixHint,
+        calib.targets,
+        calib.hits,
+      );
+    } else if (this.phase === 'wall_countdown') {
+      this.countdownTimer += dtMs;
+      const step = Math.min(2, Math.floor(this.countdownTimer / 1000));
+      const digitProgress = (this.countdownTimer % 1000) / 1000;
+      const digitText = String(3 - step);
+      const subLabel = `第 ${Math.min(20, this.questionIdx + 1)} / 20 小關`;
+
+      this.renderer.renderZoomCountdown(
+        ctx,
+        canvasW,
+        canvasH,
+        digitText,
+        digitProgress,
+        this.stageCfg.title,
+        subLabel,
+      );
+
+      if (this.countdownTimer >= 3000) {
+        this.startNextWall();
+      }
+    } else if (this.phase === 'playing') {
+      if (this.isDuo) {
+        this.duoWarning = checkDuoSafeguard(playerMask).warning;
+      }
+
+      const { scale } = beatEngine.getWallProgress();
+
+      // Check Orb hits while scale in [0.25, 0.80]
+      if (scale >= 0.25 && scale <= 0.82 && this.orbs.length > 0) {
+        const hits = checkOrbHits(playerMask, this.orbs, scale, nowMs);
+        for (const orb of hits) {
+          this.handleOrbHit(orb, canvasW, canvasH, nowMs);
+        }
+      }
+
+      // Render approaching stone wall
+      this.renderer.renderApproachingWall(
+        ctx,
+        canvasW,
+        canvasH,
+        Math.min(1.02, scale),
+        this.kickPulse,
+        this.stageCfg.accentColor,
+        false,
+      );
+
+      // Render active orbs in front of approaching wall
+      this.renderer.renderOrbs(ctx, canvasW, canvasH, this.orbs, scale, nowMs);
+
+      // Judge at scale >= 1.0 (downbeat!)
+      if (scale >= 1.0) {
+        this.judgeCurrentWall(canvasW, canvasH, nowMs);
+      }
+    } else if (this.phase === 'miss_freeze') {
+      this.renderer.renderApproachingWall(
+        ctx,
+        canvasW,
+        canvasH,
+        1.0,
+        1.0,
+        '#ef4444',
+        true,
+      );
+      if (this.missCollisionMask) {
+        this.renderer.renderCollisionOverlay(ctx, canvasW, canvasH, this.missCollisionMask);
+      }
+      if (nowMs >= this.missFreezeUntilMs) {
+        this.advanceAfterWall();
+      }
+    }
+
+    // Particles & flash overlay
+    this.renderer.updateAndDrawParticles(ctx);
+
+    if (this.flashColor && nowMs < this.flashUntilMs) {
+      ctx.save();
+      ctx.globalAlpha = 0.28 * ((this.flashUntilMs - nowMs) / 280);
+      ctx.fillStyle = this.flashColor;
+      ctx.fillRect(0, 0, canvasW, canvasH);
+      ctx.restore();
+    }
+
+    ctx.restore(); // end screen shake
+
+    // Update NEXT preview thumbnail
+    if (nextCanvas) {
+      const nextQ = this.deck[this.questionIdx + 1] ?? null;
+      const shortPreviewSab = this.activeSabotages.some((s) => s.type === 'short_preview');
+      const { scale } = beatEngine.getWallProgress();
+      const hidePreview = shortPreviewSab && scale < 0.65;
+      this.renderer.renderNextPreview(
+        nextCanvas,
+        hidePreview ? null : nextQ,
+        this.stageCfg.accentColor,
+      );
+    }
+
+    // Emit HUD snapshot
+    this.emitHudSnapshot(nowMs);
+  }
+
+  private drawCameraBackground(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+  ): void {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    const video = visionSegmenter.getVideoElement();
+    if (!visionSegmenter.isDemoMode() && video && video.readyState >= 2) {
+      ctx.save();
+      ctx.globalAlpha = 0.82; // 75%-85% visibility for clear limb tracking
+      // Mirror horizontally
+      ctx.translate(canvasW, 0);
+      ctx.scale(-1, 1);
+      // Cover-fit 16:9
+      const vw = video.videoWidth || 1280;
+      const vh = video.videoHeight || 720;
+      const scale = Math.max(canvasW / vw, canvasH / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      ctx.drawImage(video, (canvasW - dw) / 2, (canvasH - dh) / 2, dw, dh);
+      ctx.restore();
+    } else {
+      // Demo mode: render crisp cyan silhouette from 256x144 mask
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+      const cellW = canvasW / MASK_W;
+      const cellH = canvasH / 144;
+      const mask = visionSegmenter.mask;
+      for (let y = 0; y < 144; y++) {
+        const row = y * MASK_W;
+        for (let x = 0; x < MASK_W; x++) {
+          if (mask[row + x] === 1) {
+            ctx.fillRect(x * cellW, y * cellH, cellW + 0.5, cellH + 0.5);
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // Subtle zone divider in Duo modes
+    if (this.isDuo) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 10]);
+      ctx.beginPath();
+      ctx.moveTo(canvasW / 2, 0);
+      ctx.lineTo(canvasW / 2, canvasH);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private handleOrbHit(orb: OrbItem, canvasW: number, canvasH: number, nowMs: number): void {
+    beatEngine.playOrbSfx(orb.kind);
+    const px = orb.nx * canvasW;
+    const py = orb.ny * canvasH;
+
+    if (orb.kind === 'gold_bonus') {
+      this.p1.score += 300;
+      this.p1.combo += 1;
+      this.p1.maxCombo = Math.max(this.p1.maxCombo, this.p1.combo);
+      this.renderer.spawnParticles(px, py, 18, ['#fbbf24', '#fef08a', '#ffffff'], 6);
+      this.orbBanner = { text: '★ 金色加分球 +300 & Combo +1!', untilMs: nowMs + 1400 };
+    } else if (orb.kind === 'green_shield') {
+      this.p1.hp = Math.min(this.p1.maxHp, this.p1.hp + 5);
+      this.nextOrbShieldBonus += 4;
+      this.renderer.spawnParticles(px, py, 18, ['#22c55e', '#86efac', '#ffffff'], 6);
+      this.orbBanner = { text: '🛡️ 綠色護盾球 +5 HP & 本題容錯 +4%!', untilMs: nowMs + 1400 };
+    } else if (orb.kind === 'purple_sabotage' && this.isVersus && this.p2) {
+      const hitByP1 = orb.nx < 0.5;
+      const attacker = hitByP1 ? this.p1 : this.p2;
+      const targetSide = hitByP1 ? 'p2' : 'p1';
+      attacker.orbSabotageHits += 1;
+      attacker.sabotageEnergy = Math.min(100, attacker.sabotageEnergy + 40);
+      this.triggerRandomSabotage(attacker, targetSide);
+      this.renderer.spawnParticles(px, py, 22, ['#a855f7', '#22d3ee', '#ffffff'], 7);
+      this.orbBanner = {
+        text: `⚡ ${hitByP1 ? 'P1' : 'P2'} 觸碰干擾球命中對手！`,
+        untilMs: nowMs + 1500,
+      };
+    } else if (orb.kind === 'red_decoy') {
+      if (this.isVersus && this.p2) {
+        const hitByP1 = orb.nx < 0.5;
+        const victim = hitByP1 ? this.p1 : this.p2;
+        victim.combo = 0;
+        victim.score = Math.max(0, victim.score - 250);
+      } else {
+        this.p1.combo = 0;
+        this.p1.score = Math.max(0, this.p1.score - 250);
+      }
+      this.renderer.spawnParticles(px, py, 16, ['#ef4444', '#fca5a5'], 6);
+      this.orbBanner = { text: '✕ 誤觸紅色誘餌球！Combo 歸零', untilMs: nowMs + 1400 };
+    }
+  }
+
+  private triggerRandomSabotage(attacker: PlayerRoundStats, target: 'p1' | 'p2'): void {
+    const types: SabotageType[] = ['speed_surge', 'mirror_hole', 'short_preview', 'tight_threshold'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    attacker.sabotageHits += 1;
+    beatEngine.triggerSabotageSweep();
+    this.activeSabotages.push({
+      target,
+      type,
+      label: `${target.toUpperCase()} 中招：${SABOTAGE_LABELS[type]}`,
+      remainingWalls: this.currentStage >= 8 ? 2 : 1,
+      intensity: this.currentStage >= 7 ? 1.3 : 1.0,
+    });
+  }
+
+  private judgeCurrentWall(canvasW: number, canvasH: number, nowMs: number): void {
+    beatEngine.stopWallCycle();
+    if (!this.wallSolidMask) return;
+
+    const playerMask = visionSegmenter.mask;
+
+    if (this.isVersus && this.p2) {
+      const p1Tight = this.activeSabotages.some(
+        (s) => s.target === 'p1' && s.type === 'tight_threshold',
+      )
+        ? 5
+        : 0;
+      const p2Tight = this.activeSabotages.some(
+        (s) => s.target === 'p2' && s.type === 'tight_threshold',
+      )
+        ? 5
+        : 0;
+
+      const resP1 = evaluateWallFit(playerMask, this.wallSolidMask, {
+        xStart: 0,
+        xEnd: MASK_W / 2,
+        thresholdShift: this.stageCfg.thresholdShift + p1Tight,
+        leniencyOffset: this.settings.leniencyOffset,
+      });
+      const resP2 = evaluateWallFit(playerMask, this.wallSolidMask, {
+        xStart: MASK_W / 2,
+        xEnd: MASK_W,
+        thresholdShift: this.stageCfg.thresholdShift + p2Tight,
+        leniencyOffset: this.settings.leniencyOffset,
+      });
+
+      const pts1 = this.applyStats(this.p1, resP1.grade, resP1.fitRate, true);
+      const pts2 = this.applyStats(this.p2, resP2.grade, resP2.fitRate, true);
+
+      // Charge sabotage energy on PERFECT
+      if (resP1.grade === 'PERFECT') {
+        this.p1.sabotageEnergy += 35;
+        if (this.p1.sabotageEnergy >= 100) {
+          this.p1.sabotageEnergy -= 100;
+          this.triggerRandomSabotage(this.p1, 'p2');
+        }
+      }
+      if (resP2.grade === 'PERFECT') {
+        this.p2.sabotageEnergy += 35;
+        if (this.p2.sabotageEnergy >= 100) {
+          this.p2.sabotageEnergy -= 100;
+          this.triggerRandomSabotage(this.p2, 'p1');
+        }
+      }
+
+      this.lastJudgmentP1 = { grade: resP1.grade, fitRate: resP1.fitRate, pts: pts1, atMs: nowMs };
+      this.lastJudgmentP2 = { grade: resP2.grade, fitRate: resP2.fitRate, pts: pts2, atMs: nowMs };
+
+      const anyMiss = resP1.grade === 'MISS' || resP2.grade === 'MISS';
+      beatEngine.playJudgmentSfx(anyMiss ? 'MISS' : resP1.grade === 'PERFECT' || resP2.grade === 'PERFECT' ? 'PERFECT' : 'GREAT');
+
+      if (anyMiss) {
+        const merged = new Uint8Array(MASK_W * 144);
+        for (let i = 0; i < merged.length; i++) {
+          merged[i] = resP1.collisionMask[i] | resP2.collisionMask[i];
+        }
+        this.enterMissFreeze(merged, canvasW, canvasH, nowMs);
+      } else {
+        this.triggerSuccessFX(resP1.grade, canvasW, canvasH, nowMs);
+        this.advanceAfterWall();
+      }
+      return;
+    }
+
+    // Solo or Duo Coop
+    const res = evaluateWallFit(playerMask, this.wallSolidMask, {
+      thresholdShift: this.stageCfg.thresholdShift,
+      leniencyOffset: this.settings.leniencyOffset,
+      orbShieldBonus: this.nextOrbShieldBonus,
+    });
+
+    const pts = this.applyStats(this.p1, res.grade, res.fitRate, this.isChallenge);
+    this.lastJudgmentP1 = { grade: res.grade, fitRate: res.fitRate, pts, atMs: nowMs };
+    beatEngine.playJudgmentSfx(res.grade);
+
+    if (res.grade === 'MISS') {
+      this.enterMissFreeze(res.collisionMask, canvasW, canvasH, nowMs);
+    } else {
+      this.triggerSuccessFX(res.grade, canvasW, canvasH, nowMs);
+      this.advanceAfterWall();
+    }
+  }
+
+  private applyStats(
+    stats: PlayerRoundStats,
+    grade: JudgmentGrade,
+    fitRate: number,
+    useHp: boolean,
+  ): number {
+    stats.fitRates.push(fitRate);
+    let basePts = 0;
+    if (grade === 'PERFECT') {
+      stats.perfectCount++;
+      stats.combo++;
+      basePts = 1000;
+      if (useHp) stats.hp = Math.min(stats.maxHp, stats.hp + 4);
+    } else if (grade === 'GREAT') {
+      stats.greatCount++;
+      stats.combo++;
+      basePts = 700;
+    } else if (grade === 'GOOD') {
+      stats.goodCount++;
+      stats.combo++;
+      basePts = 400;
+      if (useHp) stats.hp = Math.max(0, stats.hp - 6);
+    } else {
+      stats.missCount++;
+      stats.combo = 0;
+      if (useHp) stats.hp = Math.max(0, stats.hp - 25);
+    }
+    stats.maxCombo = Math.max(stats.maxCombo, stats.combo);
+    const pts = Math.round(basePts * getComboMultiplier(stats.combo));
+    stats.score += pts;
+    return pts;
+  }
+
+  private enterMissFreeze(
+    collisionMask: Uint8Array,
+    canvasW: number,
+    canvasH: number,
+    nowMs: number,
+  ): void {
+    this.phase = 'miss_freeze';
+    this.missCollisionMask = collisionMask;
+    this.missFreezeUntilMs = nowMs + 1200; // 1.2s freeze frame
+    this.screenShakeUntilMs = nowMs + 500;
+    this.flashColor = '#ef4444';
+    this.flashUntilMs = nowMs + 280;
+    // Stone shatter particles
+    this.renderer.spawnParticles(
+      canvasW * 0.5,
+      canvasH * 0.5,
+      34,
+      ['#94a3b8', '#64748b', '#ef4444', '#cbd5e1'],
+      9,
+      'debris',
+    );
+    // Pool water splash particles!
+    this.renderer.spawnParticles(
+      canvasW * 0.5,
+      canvasH * 0.86,
+      40,
+      ['#22d3ee', '#a5f3fc', '#ffffff', '#06b6d4'],
+      10,
+      'splash',
+    );
+  }
+
+  private triggerSuccessFX(
+    grade: JudgmentGrade,
+    canvasW: number,
+    canvasH: number,
+    nowMs: number,
+  ): void {
+    if (grade === 'PERFECT') {
+      this.flashColor = '#fbbf24';
+      this.flashUntilMs = nowMs + 220;
+      this.renderer.spawnParticles(
+        canvasW * 0.5,
+        canvasH * 0.45,
+        30,
+        ['#fbbf24', '#fef08a', '#ffffff'],
+        8,
+      );
+    } else if (grade === 'GREAT') {
+      this.renderer.spawnParticles(
+        canvasW * 0.5,
+        canvasH * 0.45,
+        18,
+        ['#4ade80', '#bbf7d0', '#ffffff'],
+        6,
+      );
+    }
+  }
+
+  private advanceAfterWall(): void {
+    this.totalCleared++;
+
+    // Decrement sabotage durations
+    this.activeSabotages = this.activeSabotages
+      .map((s) => ({ ...s, remainingWalls: s.remainingWalls - 1 }))
+      .filter((s) => s.remainingWalls > 0);
+
+    // Check HP KO in Challenge or Versus
+    if (this.isChallenge && this.p1.hp <= 0) {
+      this.finishSession();
+      return;
+    }
+    if (this.isVersus && this.p2 && (this.p1.hp <= 0 || this.p2.hp <= 0)) {
+      this.finishSession();
+      return;
+    }
+
+    this.questionIdx++;
+
+    if (this.questionIdx >= this.deck.length) {
+      if (this.isChallenge) {
+        // Endless progression: enter inter-stage rest & ready break!
+        const nextStage = Math.min(8, this.currentStage + 1);
+        beatEngine.stopWallCycle();
+        beatEngine.stopMusic();
+        this.loadDeckForStage(nextStage);
+        this.phase = 'stage_break';
+        this.calibHoldMs = 0;
+      } else {
+        this.finishSession();
+      }
+      return;
+    }
+
+    this.beginWallCountdown();
+  }
+
+  private finishSession(): void {
+    this.phase = 'finished';
+    beatEngine.stopWallCycle();
+    beatEngine.stopMusic();
+
+    const avgFit =
+      this.p1.fitRates.length > 0
+        ? this.p1.fitRates.reduce((a, b) => a + b, 0) / this.p1.fitRates.length
+        : 0;
+    const rank = computeRank(avgFit);
+
+    let unlockedNextStage: number | null = null;
+    if (!this.isChallenge && !this.isVersus && (rank === 'S' || rank === 'A' || rank === 'B')) {
+      if (this.startStage < 8) {
+        unlockStageUpTo(this.startStage + 1);
+        unlockedNextStage = this.startStage + 1;
+      }
+    }
+
+    let winner: 'P1' | 'P2' | 'DRAW' | undefined;
+    if (this.isVersus && this.p2) {
+      if (this.p1.hp > this.p2.hp) winner = 'P1';
+      else if (this.p2.hp > this.p1.hp) winner = 'P2';
+      else winner = this.p1.score >= this.p2.score ? 'P1' : 'P2';
+      if (this.p1.hp === this.p2.hp && this.p1.score === this.p2.score) winner = 'DRAW';
+    }
+
+    this.onFinish({
+      mode: this.mode,
+      stage: this.startStage,
+      highestStageReached: this.currentStage,
+      questionsCleared: this.totalCleared,
+      totalQuestions: this.isChallenge ? this.totalCleared : this.deck.length,
+      score: this.p1.score,
+      maxCombo: this.p1.maxCombo,
+      avgFitRate: avgFit,
+      rank,
+      unlockedNextStage,
+      winner,
+      p1Stats: this.p1,
+      p2Stats: this.p2 ?? undefined,
+    });
+  }
+
+  private emitHudSnapshot(nowMs: number): void {
+    const step = Math.min(2, Math.floor(this.countdownTimer / 1000));
+    const shortPreviewSab = this.activeSabotages.some((s) => s.type === 'short_preview');
+    const { scale } = beatEngine.getWallProgress();
+
+    this.onHudUpdate({
+      phase: this.phase,
+      mode: this.mode,
+      stageCfg: this.stageCfg,
+      questionIndex: this.questionIdx,
+      totalQuestions: this.isChallenge ? Infinity : this.deck.length,
+      currentQuestion: this.deck[this.questionIdx] ?? null,
+      nextQuestion: this.deck[this.questionIdx + 1] ?? null,
+      hideNextPreview: shortPreviewSab && scale < 0.65,
+      p1: { ...this.p1 },
+      p2: this.p2 ? { ...this.p2 } : null,
+      activeSabotages: [...this.activeSabotages],
+      lastJudgmentP1: this.lastJudgmentP1,
+      lastJudgmentP2: this.lastJudgmentP2,
+      duoWarning: this.duoWarning,
+      countdownText: this.phase === 'wall_countdown' ? String(3 - step) : '',
+      orbBanner: this.orbBanner && nowMs < this.orbBanner.untilMs ? this.orbBanner.text : null,
+    });
+  }
+
+  public dispose(): void {
+    beatEngine.stopWallCycle();
+    beatEngine.stopMusic();
+  }
+}

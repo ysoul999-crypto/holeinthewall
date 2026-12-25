@@ -1,0 +1,17 @@
+{
+  "name": "Hole in the Wall — 鑽牆體感音遊派對",
+  "short_name": "HoleInTheWall",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+import { PoseDef } from './types';
+import { buildRoughRockHole } from './poseBuilder';
+
+/**
+ * Stage 1 (100 BPM / 8 拍): 破牆暖身
+ * 不採用精細人形，改為「被鑿出來的粗糙類人形破洞」（不規則鋸齒、石塊鑿痕與裂紋），容錯率最高。
+ * 嚴格 20 題不重複。
+ */
+export const STAGE_1_POSES: PoseDef[] = [
+  {
+    id: 's1_01',
+    name: '大岩石門洞',
+    funnyTag: '先從最寬敞的石門暖身！',
+    stage: 1,
+    chiselSeed: 101,
+    roughness: 2.3,
+    shapes: [
+      buildRoughRockHole(0.5, 0.56, 0.17, 0.34, 11, 18),
+      buildRoughRockHole(0.5, 0.25, 0.11, 0.13, 12, 14),
+    ],
+  },
+  {
+    id: 's1_02',
+    name: 'T字巨石破口',
+    funnyTag: '雙手平舉像個石像！',
+    stage: 1,
+    chiselSeed: 102,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.5, 0.58, 0.13, 0.33, 21, 16),
+      buildRoughRockHole(0.5, 0.38, 0.29, 0.12, 22, 16),
+    ],
+  },
+  {
+    id: 's1_03',
+    name: 'Y字勝利石洞',
+    funnyTag: '舉高雙手歡呼過關！',
+    stage: 1,
+    chiselSeed: 103,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.5, 0.62, 0.13, 0.30, 31, 16),
+      buildRoughRockHole(0.36, 0.30, 0.13, 0.14, 32, 14),
+      buildRoughRockHole(0.64, 0.30, 0.13, 0.14, 33, 14),
+    ],
+  },
+  {
+    id: 's1_04',
+    name: '矮胖蘑菇洞',
+    funnyTag: '稍微蹲低一點點就好！',
+    stage: 1,
+    chiselSeed: 104,
+    roughness: 2.4,
+    shapes: [
+      buildRoughRockHole(0.5, 0.66, 0.21, 0.26, 41, 18),
+      buildRoughRockHole(0.5, 0.43, 0.16, 0.13, 42, 14),
+    ],
+  },
+  {
+    id: 's1_05',
+    name: '左偏歪石洞',
+    funnyTag: '往左跨一步閃過石塊！',
+    stage: 1,
+    chiselSeed: 105,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.38, 0.56, 0.16, 0.34, 51, 16),
+      buildRoughRockHole(0.38, 0.24, 0.11, 0.12, 52, 12),
+    ],
+  },
+  {
+    id: 's1_06',
+    name: '右偏歪石洞',
+    funnyTag: '往右跨一步輕鬆穿過！',
+    stage: 1,
+    chiselSeed: 106,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.62, 0.56, 0.16, 0.34, 61, 16),
+      buildRoughRockHole(0.62, 0.24, 0.11, 0.12, 62, 12),
+    ],
+  },
+  {
+    id: 's1_07',
+    name: '大字山洞',
+    funnyTag: '張開手腳佔滿山洞！',
+    stage: 1,
+    chiselSeed: 107,
+    roughness: 2.3,
+    shapes: [
+      buildRoughRockHole(0.5, 0.56, 0.14, 0.32, 71, 16),
+      buildRoughRockHole(0.32, 0.38, 0.14, 0.12, 72, 12),
+      buildRoughRockHole(0.68, 0.38, 0.14, 0.12, 73, 12),
+      buildRoughRockHole(0.38, 0.78, 0.12, 0.15, 74, 12),
+      buildRoughRockHole(0.62, 0.78, 0.12, 0.15, 75, 12),
+    ],
+  },
+  {
+    id: 's1_08',
+    name: '單手招財石洞',
+    funnyTag: '右手舉高招財進寶！',
+    stage: 1,
+    chiselSeed: 108,
+    roughness: 2.1,
+    shapes: [
+      buildRoughRockHole(0.5, 0.58, 0.15, 0.33, 81, 16),
+      buildRoughRockHole(0.65, 0.28, 0.11, 0.16, 82, 14),
+    ],
+  },
+  {
+    id: 's1_09',
+    name: '左手舉旗石洞',
+    funnyTag: '左手舉高像在攔計程車！',
+    stage: 1,
+    chiselSeed: 109,
+    roughness: 2.1,
+    shapes: [
+      buildRoughRockHole(0.5, 0.58, 0.15, 0.33, 91, 16),
+      buildRoughRockHole(0.35, 0.28, 0.11, 0.16, 92, 14),
+    ],
+  },
+  {
+    id: 's1_10',
+    name: '低頭鑽礦坑',
+    funnyTag: '壓低身體過礦坑！',
+    stage: 1,
+    chiselSeed: 110,
+    roughness: 2.4,
+    shapes: [
+      buildRoughRockHole(0.5, 0.70, 0.22, 0.24, 101, 18),
+    ],
+  },
+  {
+    id: 's1_11',
+    name: '斜塔裂口',
+    funnyTag: '身體微向右傾斜！',
+    stage: 1,
+    chiselSeed: 111,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.48, 0.72, 0.14, 0.20, 111, 14),
+      buildRoughRockHole(0.53, 0.50, 0.15, 0.18, 112, 14),
+      buildRoughRockHole(0.58, 0.28, 0.12, 0.14, 113, 12),
+    ],
+  },
+  {
+    id: 's1_12',
+    name: '左斜比薩洞',
+    funnyTag: '身體微向左傾斜！',
+    stage: 1,
+    chiselSeed: 112,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.52, 0.72, 0.14, 0.20, 121, 14),
+      buildRoughRockHole(0.47, 0.50, 0.15, 0.18, 122, 14),
+      buildRoughRockHole(0.42, 0.28, 0.12, 0.14, 123, 12),
+    ],
+  },
+  {
+    id: 's1_13',
+    name: '葫蘆石窟',
+    funnyTag: '雙手叉腰變身大葫蘆！',
+    stage: 1,
+    chiselSeed: 113,
+    roughness: 2.3,
+    shapes: [
+      buildRoughRockHole(0.5, 0.34, 0.14, 0.17, 131, 14),
+      buildRoughRockHole(0.5, 0.65, 0.20, 0.25, 132, 16),
+    ],
+  },
+  {
+    id: 's1_14',
+    name: '三角御飯糰洞',
+    funnyTag: '雙腳張開穩住下盤！',
+    stage: 1,
+    chiselSeed: 114,
+    roughness: 2.3,
+    shapes: [
+      buildRoughRockHole(0.5, 0.38, 0.13, 0.18, 141, 14),
+      buildRoughRockHole(0.5, 0.70, 0.25, 0.22, 142, 18),
+    ],
+  },
+  {
+    id: 's1_15',
+    name: '半蹲石墩洞',
+    funnyTag: '膝蓋微彎像坐隱形椅子！',
+    stage: 1,
+    chiselSeed: 115,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.5, 0.66, 0.18, 0.26, 151, 16),
+      buildRoughRockHole(0.5, 0.39, 0.12, 0.12, 152, 12),
+    ],
+  },
+  {
+    id: 's1_16',
+    name: '左翼展開洞',
+    funnyTag: '左手平舉向右靠！',
+    stage: 1,
+    chiselSeed: 116,
+    roughness: 2.1,
+    shapes: [
+      buildRoughRockHole(0.55, 0.56, 0.14, 0.34, 161, 16),
+      buildRoughRockHole(0.32, 0.40, 0.17, 0.12, 162, 14),
+    ],
+  },
+  {
+    id: 's1_17',
+    name: '右翼展開洞',
+    funnyTag: '右手平舉向左靠！',
+    stage: 1,
+    chiselSeed: 117,
+    roughness: 2.1,
+    shapes: [
+      buildRoughRockHole(0.45, 0.56, 0.14, 0.34, 171, 16),
+      buildRoughRockHole(0.68, 0.40, 0.17, 0.12, 172, 14),
+    ],
+  },
+  {
+    id: 's1_18',
+    name: '高舉獎盃洞',
+    funnyTag: '雙手合十高舉過頭！',
+    stage: 1,
+    chiselSeed: 118,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.5, 0.60, 0.14, 0.30, 181, 16),
+      buildRoughRockHole(0.5, 0.22, 0.13, 0.16, 182, 14),
+    ],
+  },
+  {
+    id: 's1_19',
+    name: '大步左跨洞',
+    funnyTag: '左腳踩出去就對了！',
+    stage: 1,
+    chiselSeed: 119,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.52, 0.48, 0.15, 0.28, 191, 16),
+      buildRoughRockHole(0.36, 0.74, 0.16, 0.18, 192, 14),
+      buildRoughRockHole(0.58, 0.74, 0.12, 0.18, 193, 14),
+    ],
+  },
+  {
+    id: 's1_20',
+    name: '大步右跨洞',
+    funnyTag: '右腳踩出去就對了！',
+    stage: 1,
+    chiselSeed: 120,
+    roughness: 2.2,
+    shapes: [
+      buildRoughRockHole(0.48, 0.48, 0.15, 0.28, 201, 16),
+      buildRoughRockHole(0.64, 0.74, 0.16, 0.18, 202, 14),
+      buildRoughRockHole(0.42, 0.74, 0.12, 0.18, 203, 14),
+    ],
+  },
+];
