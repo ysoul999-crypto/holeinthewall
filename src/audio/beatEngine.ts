@@ -93,8 +93,10 @@ export class BeatEngine {
   }
 
   public playMarioKartCountdown(): void {
-    if (!this.ctx || !this.sfxGain) return;
-    if (this.marioKartBuffer) {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    if (this.ctx && this.sfxGain && this.marioKartBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.marioKartBuffer;
       const gain = this.ctx.createGain();
@@ -103,8 +105,15 @@ export class BeatEngine {
       gain.connect(this.sfxGain);
       src.start(this.ctx.currentTime);
     } else {
+      // HTMLAudio fallback if AudioBuffer is still decoding
+      if (!this.sfxMuted) {
+        const audio = new Audio(marioKartSfxUrl);
+        audio.volume = this.sfxVolume;
+        void audio.play().catch(() => {
+          this.playStartCountdownBeep(false);
+        });
+      }
       void this.preloadMarioKartSfx();
-      this.playStartCountdownBeep(false);
     }
   }
 
@@ -123,8 +132,8 @@ export class BeatEngine {
   private applyVolumes(): void {
     if (!this.ctx || !this.bgmGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : this.bgmVolume * 0.55, now, 0.02);
-    this.sfxGain.gain.setTargetAtTime(this.sfxMuted ? 0 : this.sfxVolume * 0.85, now, 0.02);
+    this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : this.bgmVolume * 0.78, now, 0.02);
+    this.sfxGain.gain.setTargetAtTime(this.sfxMuted ? 0 : this.sfxVolume * 0.95, now, 0.02);
   }
 
   public setStageConfig(cfg: StageConfig): void {

@@ -53,6 +53,7 @@ function buildShell(): void {
 
       <!-- Top-Right Global Controls -->
       <div class="top-right-controls">
+        <button id="btn-fullscreen" class="icon-btn" title="全螢幕切換">⛶</button>
         <button id="btn-bgm-mute" class="icon-btn" title="BGM 靜音切換">🎵</button>
         <button id="btn-sfx-mute" class="icon-btn" title="SFX 靜音切換">🔊</button>
         <button id="btn-open-lb" class="icon-btn">🏆 排行榜</button>
@@ -164,7 +165,27 @@ function syncAudioButtons(): void {
   sfxBtn.textContent = settings.sfxMuted ? '🔇' : '🔊';
 }
 
+function requestBrowserFullscreen(): void {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      void document.documentElement.requestFullscreen().catch(() => {
+        // Ignore if blocked (e.g. iOS Safari)
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function bindGlobalEvents(): void {
+  document.getElementById('btn-fullscreen')!.addEventListener('click', () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    } else {
+      requestBrowserFullscreen();
+    }
+  });
+
   document.getElementById('btn-bgm-mute')!.addEventListener('click', () => {
     void beatEngine.ensureContext();
     settings.bgmMuted = !settings.bgmMuted;
@@ -201,10 +222,13 @@ function bindGlobalEvents(): void {
   });
 
   document.getElementById('btn-start-game')!.addEventListener('click', () => {
+    // Must be called synchronously inside user click before any await for Chrome!
+    requestBrowserFullscreen();
     void startGameFlow(false);
   });
 
   document.getElementById('btn-demo-start')!.addEventListener('click', () => {
+    requestBrowserFullscreen();
     void startGameFlow(true);
   });
 
@@ -214,6 +238,7 @@ function bindGlobalEvents(): void {
 
   document.getElementById('btn-quit-game')!.addEventListener('click', () => {
     stopActiveGame();
+    document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
     renderHomeSelectors();
@@ -306,17 +331,9 @@ function renderHomeSelectors(): void {
 }
 
 async function startGameFlow(forceDemo: boolean): Promise<void> {
-  // iOS Safari requirement: resume AudioContext directly inside user gesture
+  // iOS Safari & Chrome requirement: resume AudioContext directly inside user gesture
   await beatEngine.ensureContext();
-
-  // Request browser fullscreen on devices that support it (Android/Desktop)
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen();
-    }
-  } catch {
-    // iOS Safari does not support Element.requestFullscreen on divs; ignore gracefully
-  }
+  beatEngine.playStartCountdownBeep(true);
 
   const badge = document.getElementById('vision-badge')!;
   if (forceDemo) {
@@ -338,6 +355,7 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
   const fullMode = getFullMode();
   const startStage = subMode === 'challenge' ? 1 : selectedStage;
 
+  document.body.classList.add('is-playing');
   document.getElementById('home-screen')!.classList.add('hidden');
   document.getElementById('results-modal')!.classList.add('hidden');
   document.getElementById('game-screen')!.classList.remove('hidden');
@@ -599,6 +617,7 @@ function renderResultsModal(res: GameSessionResult): void {
 
   document.getElementById('btn-res-home')!.addEventListener('click', () => {
     modal.classList.add('hidden');
+    document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
     renderHomeSelectors();

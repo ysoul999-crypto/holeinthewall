@@ -70,6 +70,28 @@ body {
   }
 }
 
+/* Also fill 100% full-bleed on Desktop Chrome when playing or in browser Fullscreen */
+body.is-playing #app,
+:fullscreen #app {
+  padding: 0;
+}
+
+body.is-playing .stage-frame,
+:fullscreen .stage-frame {
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+body.is-playing #game-canvas,
+:fullscreen #game-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .hidden {
   display: none !important;
 }
