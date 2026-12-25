@@ -51,13 +51,9 @@ function buildShell(): void {
     <div class="stage-frame">
       <video id="cam-video" class="hidden" playsinline muted autoplay></video>
 
-      <!-- Top-Right Global Controls -->
+      <!-- Top-Right Global Controls (single Settings button; all options inside Settings) -->
       <div class="top-right-controls">
-        <button id="btn-fullscreen" class="icon-btn" title="全螢幕切換">⛶</button>
-        <button id="btn-bgm-mute" class="icon-btn" title="BGM 靜音切換">🎵</button>
-        <button id="btn-sfx-mute" class="icon-btn" title="SFX 靜音切換">🔊</button>
-        <button id="btn-open-lb" class="icon-btn">🏆 排行榜</button>
-        <button id="btn-open-settings" class="icon-btn">⚙️</button>
+        <button id="btn-open-settings" class="icon-btn" title="設定與排行榜">⚙️</button>
       </div>
 
       <!-- HOME SCREEN -->
@@ -159,10 +155,6 @@ function syncAudioButtons(): void {
     settings.bgmMuted,
     settings.sfxMuted,
   );
-  const bgmBtn = document.getElementById('btn-bgm-mute')!;
-  const sfxBtn = document.getElementById('btn-sfx-mute')!;
-  bgmBtn.textContent = settings.bgmMuted ? '🎵✕' : '🎵';
-  sfxBtn.textContent = settings.sfxMuted ? '🔇' : '🔊';
 }
 
 function requestBrowserFullscreen(): void {
@@ -178,33 +170,6 @@ function requestBrowserFullscreen(): void {
 }
 
 function bindGlobalEvents(): void {
-  document.getElementById('btn-fullscreen')!.addEventListener('click', () => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen?.().catch(() => {});
-    } else {
-      requestBrowserFullscreen();
-    }
-  });
-
-  document.getElementById('btn-bgm-mute')!.addEventListener('click', () => {
-    void beatEngine.ensureContext();
-    settings.bgmMuted = !settings.bgmMuted;
-    saveSettings(settings);
-    syncAudioButtons();
-  });
-
-  document.getElementById('btn-sfx-mute')!.addEventListener('click', () => {
-    void beatEngine.ensureContext();
-    settings.sfxMuted = !settings.sfxMuted;
-    saveSettings(settings);
-    syncAudioButtons();
-  });
-
-  document.getElementById('btn-open-lb')!.addEventListener('click', () => {
-    renderLeaderboardModal();
-    document.getElementById('lb-modal')!.classList.remove('hidden');
-  });
-
   document.getElementById('btn-open-settings')!.addEventListener('click', () => {
     renderSettingsModal();
     document.getElementById('settings-modal')!.classList.remove('hidden');
@@ -413,9 +378,6 @@ function renderHud(snap: HudSnapshot): void {
     skipBtn.textContent = '⏭ 略過站位';
   }
 
-  const subStageNum = snap.questionIndex + 1;
-  const subStageLabel = `${Math.min(20, subStageNum)} / 20`;
-
   if (snap.mode === 'duo-versus' && snap.p2) {
     rightEl.classList.remove('hidden');
     leftEl.innerHTML = `
@@ -447,17 +409,8 @@ function renderHud(snap: HudSnapshot): void {
     rightEl.innerHTML = '';
   }
 
-  // Center warnings, HUGE current stage/sub-stage badge & sabotage alerts
+  // Center warnings & sabotage alerts (do NOT persistently show Stage/Sub-stage badge)
   const centerItems: string[] = [];
-  if (snap.phase === 'playing' || snap.phase === 'miss_freeze') {
-    centerItems.push(
-      `<div class="hud-box hud-mono stage-huge-badge" style="border-color:${snap.stageCfg.accentColor};">STAGE ${snap.stageCfg.stage}・${subStageLabel}</div>`,
-    );
-  } else if (snap.mode === 'duo-versus') {
-    centerItems.push(
-      `<div class="hud-box hud-mono stage-huge-badge">STAGE ${snap.stageCfg.stage}・${subStageLabel}</div>`,
-    );
-  }
   if (snap.duoWarning) {
     centerItems.push(`<div class="warning-pill">⚠️ ${snap.duoWarning}</div>`);
   }
@@ -469,21 +422,9 @@ function renderHud(snap: HudSnapshot): void {
   }
   centerEl.innerHTML = centerItems.join('');
 
-  // Pose banner
-  const poseNameEl = document.getElementById('pose-name')!;
-  const poseTagEl = document.getElementById('pose-tag')!;
-  if (snap.phase === 'calibrating') {
-    poseNameEl.textContent = `現在是 ${snap.stageCfg.title}`;
-    poseTagEl.textContent = snap.mode.startsWith('duo')
-      ? '請兩位玩家站入左右框內並觸碰高處開始鍵 2 秒'
-      : '請站入框內並雙手觸碰高處開始鍵 2 秒';
-  } else if (snap.phase === 'stage_break') {
-    poseNameEl.textContent = `☕ 關卡休息時間｜下一關：${snap.stageCfg.title}`;
-    poseTagEl.textContent = `${snap.stageCfg.subtitle} — 觸碰高處開始鍵或點右下「準備好了」`;
-  } else if (snap.currentQuestion) {
-    poseNameEl.textContent = `【${subStageLabel}】${snap.currentQuestion.name}`;
-    poseTagEl.textContent = snap.currentQuestion.funnyTag;
-  }
+  // Hide bottom-center pose text banner during gameplay & calibration
+  const poseBannerEl = document.getElementById('pose-banner')!;
+  poseBannerEl.classList.add('hidden');
 
   // Countdown, Stage Break, or Judgment popup
   const now = performance.now();
@@ -848,7 +789,11 @@ function renderSettingsModal(): void {
   modal.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <h2 style="margin:0;">⚙️ 遊戲與音效設定</h2>
-      <button id="btn-set-close" class="icon-btn">✖ 關閉</button>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-set-fullscreen" class="icon-btn">⛶ 切換全螢幕</button>
+        <button id="btn-set-lb" class="icon-btn">🏆 排行榜</button>
+        <button id="btn-set-close" class="icon-btn">✖ 關閉</button>
+      </div>
     </div>
 
     <div class="settings-grid">
@@ -893,6 +838,20 @@ function renderSettingsModal(): void {
       </div>
     </div>
   `;
+
+  document.getElementById('btn-set-fullscreen')!.addEventListener('click', () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    } else {
+      requestBrowserFullscreen();
+    }
+  });
+
+  document.getElementById('btn-set-lb')!.addEventListener('click', () => {
+    modal.classList.add('hidden');
+    renderLeaderboardModal();
+    document.getElementById('lb-modal')!.classList.remove('hidden');
+  });
 
   document.getElementById('btn-set-close')!.addEventListener('click', () => {
     modal.classList.add('hidden');

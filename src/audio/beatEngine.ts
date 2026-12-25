@@ -102,8 +102,22 @@ export class BeatEngine {
     return this.marioKartLoading;
   }
 
-  public playMarioKartCountdown(): void {
-    if (this.sfxMuted) return;
+  public getMarioKartDurationMs(): number {
+    if (this.marioKartBuffer) {
+      return Math.max(1500, Math.round(this.marioKartBuffer.duration * 1000));
+    }
+    if (this.marioKartAudio && Number.isFinite(this.marioKartAudio.duration) && this.marioKartAudio.duration > 0) {
+      return Math.max(1500, Math.round(this.marioKartAudio.duration * 1000));
+    }
+    return 3200;
+  }
+
+  public playMarioKartCountdown(onEnded?: () => void): number {
+    const durationMs = this.getMarioKartDurationMs();
+    if (this.sfxMuted) {
+      window.setTimeout(() => onEnded?.(), durationMs);
+      return durationMs;
+    }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
@@ -114,14 +128,22 @@ export class BeatEngine {
       gain.gain.value = 1.4;
       src.connect(gain);
       gain.connect(this.sfxGain);
+      src.onended = () => onEnded?.();
       src.start(this.ctx.currentTime);
-    } else if (this.marioKartAudio) {
+      return durationMs;
+    }
+    if (this.marioKartAudio) {
       this.marioKartAudio.currentTime = 0;
       this.marioKartAudio.volume = Math.min(1, this.sfxVolume);
+      this.marioKartAudio.onended = () => onEnded?.();
       void this.marioKartAudio.play().catch(() => {
         this.playStartCountdownBeep(false);
+        window.setTimeout(() => onEnded?.(), durationMs);
       });
+      return durationMs;
     }
+    window.setTimeout(() => onEnded?.(), durationMs);
+    return durationMs;
   }
 
   public getCurrentTime(): number {

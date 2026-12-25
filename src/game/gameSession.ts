@@ -111,6 +111,8 @@ export class GameSession {
   private calibHoldMs = 0;
   private lastFrameMs = performance.now();
   private countdownTimer = 0;
+  private countdownDurationMs = 3200;
+  private countdownAudioDone = false;
 
   private p1: PlayerRoundStats = createInitialStats();
   private p2: PlayerRoundStats | null = null;
@@ -200,8 +202,11 @@ export class GameSession {
     }
     this.phase = 'wall_countdown';
     this.countdownTimer = 0;
+    this.countdownAudioDone = false;
     beatEngine.stopWallCycle();
-    beatEngine.playMarioKartCountdown();
+    this.countdownDurationMs = beatEngine.playMarioKartCountdown(() => {
+      this.countdownAudioDone = true;
+    });
   }
 
   private startNextWall(): void {
@@ -345,8 +350,9 @@ export class GameSession {
       );
     } else if (this.phase === 'wall_countdown') {
       this.countdownTimer += dtMs;
-      const step = Math.min(2, Math.floor(this.countdownTimer / 1000));
-      const digitProgress = (this.countdownTimer % 1000) / 1000;
+      const stepMs = this.countdownDurationMs / 3;
+      const step = Math.min(2, Math.floor(this.countdownTimer / stepMs));
+      const digitProgress = Math.min(1, (this.countdownTimer % stepMs) / stepMs);
       const digitText = String(3 - step);
       const subLabel = `${Math.min(20, this.questionIdx + 1)} / 20`;
 
@@ -359,7 +365,7 @@ export class GameSession {
         subLabel,
       );
 
-      if (this.countdownTimer >= 3000) {
+      if (this.countdownAudioDone || this.countdownTimer >= this.countdownDurationMs + 400) {
         this.startNextWall();
       }
     } else if (this.phase === 'playing') {
