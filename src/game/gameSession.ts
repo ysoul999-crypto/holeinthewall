@@ -12,7 +12,12 @@ import {
   StageConfig,
 } from '../types/game';
 import { StageQuestion } from '../levels/types';
-import { generateStageDeck, getStageConfig } from '../levels';
+import {
+  QUESTIONS_PER_STAGE,
+  TOTAL_STAGES,
+  generateStageDeck,
+  getStageConfig,
+} from '../levels';
 import { mirrorShapes, placeShapesInZone } from '../levels/poseBuilder';
 import { beatEngine } from '../audio/beatEngine';
 import { MASK_W, visionSegmenter } from '../vision/segmenter';
@@ -46,8 +51,20 @@ export interface HudSnapshot {
   p1: PlayerRoundStats;
   p2: PlayerRoundStats | null;
   activeSabotages: ActiveSabotage[];
-  lastJudgmentP1: { grade: JudgmentGrade; fitRate: number; pts: number; atMs: number } | null;
-  lastJudgmentP2: { grade: JudgmentGrade; fitRate: number; pts: number; atMs: number } | null;
+  lastJudgmentP1: {
+    grade: JudgmentGrade;
+    fitRate: number;
+    pts: number;
+    combo: number;
+    atMs: number;
+  } | null;
+  lastJudgmentP2: {
+    grade: JudgmentGrade;
+    fitRate: number;
+    pts: number;
+    combo: number;
+    atMs: number;
+  } | null;
   duoWarning: string | null;
   countdownText: string;
   orbBanner: string | null;
@@ -178,13 +195,13 @@ export class GameSession {
   }
 
   private loadDeckForStage(stage: number): void {
-    this.currentStage = Math.min(8, stage);
+    this.currentStage = Math.min(TOTAL_STAGES, stage);
     this.stageCfg = getStageConfig(this.currentStage);
     beatEngine.setStageConfig(this.stageCfg);
     this.deck = generateStageDeck(this.currentStage, {
       coopMode: this.mode === 'duo-challenge' || this.mode === 'duo-score',
       versusMode: this.isVersus,
-      count: 20,
+      count: QUESTIONS_PER_STAGE,
     });
     this.questionIdx = 0;
   }
@@ -358,7 +375,7 @@ export class GameSession {
       const step = Math.min(3, Math.floor(this.countdownTimer / beatMs));
       const digitProgress = Math.min(1, (this.countdownTimer % beatMs) / beatMs);
       const digitText = step < 3 ? String(3 - step) : 'GO!';
-      const subLabel = `${Math.min(20, this.questionIdx + 1)} / 20`;
+      const subLabel = `${Math.min(QUESTIONS_PER_STAGE, this.questionIdx + 1)} / ${QUESTIONS_PER_STAGE}`;
 
       // Show the upcoming pink wall waiting right inside the back gate (scale 0.20 -> t=0)
       this.renderer.renderApproachingWall(
@@ -629,11 +646,27 @@ export class GameSession {
         }
       }
 
-      this.lastJudgmentP1 = { grade: resP1.grade, fitRate: resP1.fitRate, pts: pts1, atMs: nowMs };
-      this.lastJudgmentP2 = { grade: resP2.grade, fitRate: resP2.fitRate, pts: pts2, atMs: nowMs };
+      this.lastJudgmentP1 = {
+        grade: resP1.grade,
+        fitRate: resP1.fitRate,
+        pts: pts1,
+        combo: this.p1.combo,
+        atMs: nowMs,
+      };
+      this.lastJudgmentP2 = {
+        grade: resP2.grade,
+        fitRate: resP2.fitRate,
+        pts: pts2,
+        combo: this.p2.combo,
+        atMs: nowMs,
+      };
 
       const anyMiss = resP1.grade === 'MISS' || resP2.grade === 'MISS';
-      beatEngine.playJudgmentSfx(anyMiss ? 'MISS' : resP1.grade === 'PERFECT' || resP2.grade === 'PERFECT' ? 'PERFECT' : 'GREAT');
+      const bestCombo = Math.max(this.p1.combo, this.p2.combo);
+      beatEngine.playJudgmentSfx(
+        anyMiss ? 'MISS' : resP1.grade === 'PERFECT' || resP2.grade === 'PERFECT' ? 'PERFECT' : 'GREAT',
+        bestCombo,
+      );
 
       if (anyMiss) {
         const merged = new Uint8Array(MASK_W * 144);
@@ -656,8 +689,14 @@ export class GameSession {
     });
 
     const pts = this.applyStats(this.p1, res.grade, res.fitRate, this.isChallenge);
-    this.lastJudgmentP1 = { grade: res.grade, fitRate: res.fitRate, pts, atMs: nowMs };
-    beatEngine.playJudgmentSfx(res.grade);
+    this.lastJudgmentP1 = {
+      grade: res.grade,
+      fitRate: res.fitRate,
+      pts,
+      combo: this.p1.combo,
+      atMs: nowMs,
+    };
+    beatEngine.playJudgmentSfx(res.grade, this.p1.combo);
 
     if (res.grade === 'MISS') {
       this.enterMissFreeze(res.collisionMask, canvasW, canvasH, nowMs);
@@ -782,7 +821,7 @@ export class GameSession {
     if (this.questionIdx >= this.deck.length) {
       if (this.isChallenge) {
         // Endless progression: enter inter-stage rest & ready break!
-        const nextStage = Math.min(8, this.currentStage + 1);
+        const nextStage = Math.min(TOTAL_STAGES, this.currentStage + 1);
         beatEngine.stopWallCycle();
         beatEngine.stopMusic();
         this.loadDeckForStage(nextStage);
@@ -794,7 +833,8 @@ export class GameSession {
       return;
     }
 
-    this.beginWallCountdown();
+    // Fast rhythm-game flow: go straight into next wall without repeating 4s countdown!
+    this.startNextWall();
   }
 
   private finishSession(): void {
@@ -810,7 +850,7 @@ export class GameSession {
 
     let unlockedNextStage: number | null = null;
     if (!this.isChallenge && !this.isVersus && (rank === 'S' || rank === 'A' || rank === 'B')) {
-      if (this.startStage < 8) {
+      if (this.startStage < TOTAL_STAGES) {
         unlockStageUpTo(this.startStage + 1);
         unlockedNextStage = this.startStage + 1;
       }

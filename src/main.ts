@@ -6,7 +6,7 @@ import {
   PlayerMode,
   SubMode,
 } from './types/game';
-import { STAGE_CONFIGS, getStageConfig } from './levels';
+import { STAGE_CONFIGS, TOTAL_STAGES, getStageConfig } from './levels';
 import { beatEngine } from './audio/beatEngine';
 import { visionSegmenter } from './vision/segmenter';
 import { GameSession, HudSnapshot, getComboMultiplier } from './game/gameSession';
@@ -36,6 +36,7 @@ let clearConfirmStep = 0;
 let lbTab: FullGameMode = 'solo-challenge';
 let lbSubView: 'stage' | 'combo' | 'accuracy' | 'dominance' = 'stage';
 let lbStageFilter = 1;
+let lastJudgeRenderKey = '';
 
 function getFullMode(): FullGameMode {
   if (playerMode === 'solo') {
@@ -85,7 +86,7 @@ function buildShell(): void {
           <!-- Step 3: Stage selector (for Score / Versus) -->
           <div id="stage-selector-wrap">
             <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">
-              選擇關卡 (Stage 1～8，達 B 級自動解鎖下一關)：
+              選擇關卡 (Stage 1～16，每關 10 題，達 B 級自動解鎖下一關)：
             </div>
             <div id="stage-grid" class="stage-grid"></div>
           </div>
@@ -223,7 +224,7 @@ function renderHomeSelectors(): void {
           {
             id: 'score',
             title: '🎯 單人・積分賽',
-            desc: '任選已解鎖關卡，20 題不重複，音遊 Combo 倍率衝刺 S 級',
+            desc: '任選已解鎖關卡 (Stage 1～16)，每關 10 題快節奏 Combo 衝刺',
           },
         ]
       : [
@@ -240,7 +241,7 @@ function renderHomeSelectors(): void {
           {
             id: 'score',
             title: '🏆 雙人・積分賽',
-            desc: '任選 Stage 1～8（20 題），計算雙人團隊總分與合體 Combo',
+            desc: '任選 Stage 1～16（每關 10 題），計算雙人團隊總分與合體 Combo',
           },
         ];
 
@@ -424,43 +425,69 @@ function renderHud(snap: HudSnapshot): void {
 
   // Countdown, Stage Break, or Judgment popup
   const now = performance.now();
+  let nextJudgeKey: string = snap.phase;
   if (snap.phase === 'stage_break') {
-    judgeEl.innerHTML = `
-      <div class="hud-box" style="padding:14px 24px;border-color:var(--gold);background:rgba(15,23,42,0.9);">
-        <div style="font-size:20px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
-        <div style="font-size:28px;font-weight:900;color:var(--gold);margin-top:4px;">即將進入 ${snap.stageCfg.title}</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">準備好後請雙手觸碰高處開始鍵 2 秒，或點擊右下「準備好了」</div>
-      </div>
-    `;
+    nextJudgeKey = `break_${snap.stageCfg.stage}`;
   } else if (snap.phase === 'wall_countdown') {
-    // Giant zooming 3-2-1 is drawn directly on canvas by renderZoomCountdown
-    judgeEl.innerHTML = '';
-  } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < 950) {
-    if (snap.mode === 'duo-versus' && snap.lastJudgmentP2) {
-      judgeEl.innerHTML = `
-        <div style="display:flex;gap:32px;align-items:center;">
-          <div>
-            <div style="font-size:14px;font-weight:900;color:#38bdf8;">P1 (${snap.lastJudgmentP1.fitRate.toFixed(0)}%)</div>
-            <div class="grade-text grade-${snap.lastJudgmentP1.grade}" style="font-size:34px;">${snap.lastJudgmentP1.grade}</div>
-          </div>
-          <div>
-            <div style="font-size:14px;font-weight:900;color:#f472b6;">P2 (${snap.lastJudgmentP2.fitRate.toFixed(0)}%)</div>
-            <div class="grade-text grade-${snap.lastJudgmentP2.grade}" style="font-size:34px;">${snap.lastJudgmentP2.grade}</div>
-          </div>
-        </div>
-      `;
-    } else {
-      judgeEl.innerHTML = `
-        <div class="grade-text grade-${snap.lastJudgmentP1.grade}">${snap.lastJudgmentP1.grade}</div>
-        <div class="hud-mono" style="font-size:18px;color:#fff;text-shadow:0 2px 8px #000;">
-          FIT ${snap.lastJudgmentP1.fitRate.toFixed(1)}% ${
-            snap.lastJudgmentP1.pts > 0 ? `+${snap.lastJudgmentP1.pts}` : ''
-          }
-        </div>
-      `;
-    }
+    nextJudgeKey = 'wall_countdown';
+  } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < 1100) {
+    nextJudgeKey = `judge_${snap.lastJudgmentP1.atMs}`;
   } else {
-    judgeEl.innerHTML = '';
+    nextJudgeKey = 'empty';
+  }
+
+  if (nextJudgeKey !== lastJudgeRenderKey) {
+    lastJudgeRenderKey = nextJudgeKey;
+    if (snap.phase === 'stage_break') {
+      judgeEl.innerHTML = `
+        <div class="hud-box" style="padding:14px 24px;border-color:var(--gold);background:rgba(15,23,42,0.9);">
+          <div style="font-size:20px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
+          <div style="font-size:28px;font-weight:900;color:var(--gold);margin-top:4px;">即將進入 ${snap.stageCfg.title}</div>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">準備好後請雙手觸碰高處開始鍵 2 秒，或點擊右下「準備好了」</div>
+        </div>
+      `;
+    } else if (snap.phase === 'wall_countdown') {
+      judgeEl.innerHTML = '';
+    } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < 1100) {
+      if (snap.mode === 'duo-versus' && snap.lastJudgmentP2) {
+        const p1 = snap.lastJudgmentP1;
+        const p2 = snap.lastJudgmentP2;
+        judgeEl.innerHTML = `
+          <div style="display:flex;gap:36px;align-items:center;" class="grade-pop">
+            <div>
+              <div style="font-size:14px;font-weight:900;color:#38bdf8;">P1 (${p1.fitRate.toFixed(0)}%)</div>
+              <div class="grade-text grade-${p1.grade}" style="font-size:36px;">${p1.grade}</div>
+              ${p1.combo > 0 ? `<div class="combo-callout ${p1.combo >= 5 ? 'fever' : ''}" style="font-size:20px;">🔥 ${p1.combo} COMBO</div>` : ''}
+            </div>
+            <div>
+              <div style="font-size:14px;font-weight:900;color:#f472b6;">P2 (${p2.fitRate.toFixed(0)}%)</div>
+              <div class="grade-text grade-${p2.grade}" style="font-size:36px;">${p2.grade}</div>
+              ${p2.combo > 0 ? `<div class="combo-callout ${p2.combo >= 5 ? 'fever' : ''}" style="font-size:20px;">🔥 ${p2.combo} COMBO</div>` : ''}
+            </div>
+          </div>
+        `;
+      } else {
+        const j = snap.lastJudgmentP1;
+        const mult = getComboMultiplier(j.combo).toFixed(1);
+        const comboBanner =
+          j.grade !== 'MISS' && j.combo >= 1
+            ? `<div class="combo-callout ${j.combo >= 5 ? 'fever' : ''}">${
+                j.combo >= 10 ? '⚡' : '🔥'
+              } ${j.combo} COMBO! <span style="font-size:0.7em;">×${mult}</span></div>`
+            : '';
+        judgeEl.innerHTML = `
+          <div class="grade-pop">
+            <div class="grade-text grade-${j.grade}">${j.grade}${j.grade === 'PERFECT' ? '!!' : ''}</div>
+            <div class="hud-mono" style="font-size:19px;color:#fff;text-shadow:0 2px 10px #000;">
+              FIT ${j.fitRate.toFixed(1)}% ${j.pts > 0 ? `+${j.pts.toLocaleString()}` : ''}
+            </div>
+            ${comboBanner}
+          </div>
+        `;
+      }
+    } else {
+      judgeEl.innerHTML = '';
+    }
   }
 }
 
@@ -624,11 +651,11 @@ function renderLeaderboardModal(): void {
             { id: 'stage', label: '各關 Top 10' },
             { id: 'combo', label: '最高 Combo 榜' },
             { id: 'accuracy', label: '最高準度榜' },
-            { id: 'dominance', label: '8關總分制霸榜' },
+            { id: 'dominance', label: '16關總分制霸榜' },
           ]
         : [
             { id: 'stage', label: '各關 Top 10' },
-            { id: 'dominance', label: '8關總分制霸榜' },
+            { id: 'dominance', label: '16關總分制霸榜' },
           ];
 
     let rowsHtml = '';
@@ -636,11 +663,11 @@ function renderLeaderboardModal(): void {
       const dom = getTotalDominanceBoard(source);
       rowsHtml = `
         <table class="lb-table">
-          <thead><tr><th>名次</th><th>名稱</th><th>通關數</th><th>8關總分制霸</th></tr></thead>
+          <thead><tr><th>名次</th><th>名稱</th><th>通關數</th><th>16關總分制霸</th></tr></thead>
           <tbody>
             ${
               dom.map((r, i) => `
-                <tr class="medal-${i + 1}"><td>#${i + 1}</td><td>${r.name}</td><td>${r.stagesCleared} / 8</td><td class="hud-mono">${r.totalScore.toLocaleString()}</td></tr>
+                <tr class="medal-${i + 1}"><td>#${i + 1}</td><td>${r.name}</td><td>${r.stagesCleared} / ${TOTAL_STAGES}</td><td class="hud-mono">${r.totalScore.toLocaleString()}</td></tr>
               `).join('') || '<tr><td colspan="4" style="color:var(--text-muted);">尚無紀錄</td></tr>'
             }
           </tbody>
@@ -670,7 +697,7 @@ function renderLeaderboardModal(): void {
       const filtered = source.filter((r) => r.stage === lbStageFilter).slice(0, 10);
       rowsHtml = `
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
-          ${[1, 2, 3, 4, 5, 6, 7, 8]
+          ${Array.from({ length: TOTAL_STAGES }, (_, idx) => idx + 1)
             .map(
               (s) =>
                 `<button class="lb-tab ${lbStageFilter === s ? 'active' : ''}" data-lbst="${s}">S${s}</button>`,
@@ -813,7 +840,7 @@ function renderSettingsModal(): void {
           <option value="4" ${settings.leniencyOffset === 4 ? 'selected' : ''}>派對寬鬆 (+4%)</option>
           <option value="8" ${settings.leniencyOffset === 8 ? 'selected' : ''}>超寬鬆歡樂 (+8%)</option>
         </select>
-        <label><input id="set-unlock-all" type="checkbox" ${settings.unlockAllStages ? 'checked' : ''} /> 🔓 一鍵解鎖全部關卡 (Stage 1～8)</label>
+        <label><input id="set-unlock-all" type="checkbox" ${settings.unlockAllStages ? 'checked' : ''} /> 🔓 一鍵解鎖全部關卡 (Stage 1～16)</label>
       </div>
 
       <div class="setting-card">

@@ -35,17 +35,17 @@ export function saveSettings(settings: GameSettings): void {
 }
 
 export function getUnlockedStage(settings: GameSettings): number {
-  if (settings.unlockAllStages) return 8;
+  if (settings.unlockAllStages) return 16;
   try {
     const val = Number(localStorage.getItem(UNLOCKED_KEY) ?? '1');
-    return Math.max(1, Math.min(8, Number.isFinite(val) ? val : 1));
+    return Math.max(1, Math.min(16, Number.isFinite(val) ? val : 1));
   } catch {
     return 1;
   }
 }
 
 export function unlockStageUpTo(stage: number): number {
-  const clamped = Math.max(1, Math.min(8, stage));
+  const clamped = Math.max(1, Math.min(16, stage));
   try {
     const cur = Number(localStorage.getItem(UNLOCKED_KEY) ?? '1');
     const next = Math.max(Number.isFinite(cur) ? cur : 1, clamped);

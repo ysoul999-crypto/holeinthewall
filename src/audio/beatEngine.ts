@@ -302,7 +302,7 @@ export class BeatEngine {
     }
 
     // Bassline & synth arpeggio
-    const scale = STAGE_SCALES[this.stage] ?? STAGE_SCALES[1];
+    const scale = STAGE_SCALES[((this.stage - 1) % 8) + 1] ?? STAGE_SCALES[1];
     if (step % 2 === 0) {
       const note = scale[(step / 2 + this.stage) % scale.length];
       this.triggerBass(time, note * 0.5, step % 4 === 0 ? 0.28 : 0.18);
@@ -442,53 +442,61 @@ export class BeatEngine {
     osc.stop(now + (isGo ? 0.36 : 0.16));
   }
 
-  public playJudgmentSfx(grade: JudgmentGrade): void {
+  public playJudgmentSfx(grade: JudgmentGrade, combo = 1): void {
     if (!this.ctx || !this.sfxGain) return;
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
     const now = this.ctx.currentTime;
-    const scale = STAGE_SCALES[this.stage] ?? STAGE_SCALES[1];
+    const scaleKey = ((this.stage - 1) % 8) + 1;
+    const scale = STAGE_SCALES[scaleKey] ?? STAGE_SCALES[1];
+
+    // Rising adrenaline pitch multiplier as combo builds (caps at +1 octave)
+    const comboSemitones = Math.min(12, Math.max(0, combo - 1));
+    const comboPitchMult = Math.pow(2, comboSemitones / 12);
 
     if (grade === 'PERFECT') {
-      // Harmonic high chord in current stage key
-      const chord = [scale[0] * 4, scale[2] * 4, scale[4] * 4];
+      // Harmonic high chord in current stage key + rising combo sparkle
+      const chord = [scale[0] * 4, scale[2] * 4, scale[4] * 4, scale[5] * 4 * comboPitchMult];
       chord.forEach((freq, i) => {
         if (!this.ctx || !this.sfxGain) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + i * 0.02);
-        gain.gain.setValueAtTime(0.28, now + i * 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.type = i === 3 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.025);
+        gain.gain.setValueAtTime(0.30, now + i * 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + i * 0.02);
-        osc.stop(now + 0.46);
+        osc.start(now + i * 0.025);
+        osc.stop(now + 0.5);
       });
     } else if (grade === 'GREAT') {
-      [scale[0] * 3, scale[2] * 3].forEach((freq, i) => {
+      [scale[0] * 3, scale[2] * 3 * comboPitchMult].forEach((freq, i) => {
         if (!this.ctx || !this.sfxGain) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + i * 0.03);
-        gain.gain.setValueAtTime(0.26, now + i * 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        gain.gain.setValueAtTime(0.28, now + i * 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
         osc.connect(gain);
         gain.connect(this.sfxGain);
         osc.start(now + i * 0.03);
-        osc.stop(now + 0.26);
+        osc.stop(now + 0.3);
       });
     } else if (grade === 'GOOD') {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.linearRampToValueAtTime(554.37, now + 0.12);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.frequency.setValueAtTime(440 * comboPitchMult, now);
+      osc.frequency.linearRampToValueAtTime(554.37 * comboPitchMult, now + 0.12);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.connect(gain);
       gain.connect(this.sfxGain);
       osc.start(now);
-      osc.stop(now + 0.19);
+      osc.stop(now + 0.21);
     } else {
       // MISS: shattering stone crash + low thud
       if (this.noiseBuffer) {
