@@ -38,14 +38,14 @@ export interface HumanoidSpec {
 export function buildHumanoid(spec: HumanoidSpec): HoleShape[] {
   const cx = spec.cx ?? 0.5;
   const hipY = spec.hipY ?? 0.58;
-  const s = spec.scale ?? 1.0;
+  const s = (spec.scale ?? 1.0) * 1.08;
   const leanRad = ((spec.leanDeg ?? 0) * Math.PI) / 180;
 
   const torsoH = (spec.torsoH ?? 0.22) * s;
-  const torsoW = (spec.torsoW ?? 0.108) * s;
-  const armR = (spec.armR ?? 0.055) * s;
-  const legR = (spec.legR ?? 0.066) * s;
-  const headR = (spec.headR ?? 0.082) * s;
+  const torsoW = (spec.torsoW ?? 0.126) * s;
+  const armR = (spec.armR ?? 0.068) * s;
+  const legR = (spec.legR ?? 0.078) * s;
+  const headR = (spec.headR ?? 0.094) * s;
 
   // Shoulder center rotated around hip
   const shX = cx + Math.sin(leanRad) * torsoH * 0.5625;

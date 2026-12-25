@@ -222,7 +222,7 @@ export class GameSession {
     this.missCollisionMask = null;
     this.nextOrbShieldBonus = 0;
     this.renderer.prepareWallTexture(q, this.stageCfg, q.mirrored);
-    this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage === 1 ? 1.5 : 0);
+    this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage === 1 ? 2.5 : 1.5);
 
     // Check speed surge sabotage
     const speedSab = this.activeSabotages.find((s) => s.type === 'speed_surge');

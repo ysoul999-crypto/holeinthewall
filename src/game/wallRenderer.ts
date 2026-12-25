@@ -279,7 +279,7 @@ export class WallRenderer {
     canvasW: number,
     canvasH: number,
     scale: number,
-    kickPulse: number,
+    _kickPulse: number,
     accentColor: string,
     isMissFreeze = false,
     isDuo = false,
@@ -293,34 +293,35 @@ export class WallRenderer {
       railRightBotX,
     } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
 
-    // Map scale [0.20..1.00] -> runway progress t [0..1]
-    const t = Math.max(0, Math.min(1.03, (scale - 0.2) / 0.8));
+    // Map scale [0.20..1.00] -> smooth 3D perspective progress t [0..1]
+    const rawT = Math.max(0, Math.min(1.03, (scale - 0.2) / 0.8));
+    const t = rawT * (0.45 + 0.55 * rawT);
     const lx = railLeftTopX + t * (railLeftBotX - railLeftTopX);
     const rx = railRightTopX + t * (railRightBotX - railRightTopX);
-    const w = (rx - lx) * kickPulse;
+    const w = rx - lx;
     const h = w * (9 / 16);
     const bottomY = trackTopY + t * (frontFloorY - trackTopY);
-    const x = (lx + rx) * 0.5 - w * 0.5;
+    const x = lx;
     const y = bottomY - h;
 
     ctx.save();
-    // Draw 3D extruded back-thickness slices (hole is cut out, so center stays 100% transparent!)
-    const depth = Math.max(4, 22 * (0.25 + t * 0.75));
-    ctx.globalAlpha = Math.min(0.94, 0.65 + t * 0.3);
-    for (let s = 3; s >= 1; s--) {
-      const k = s / 3;
-      ctx.drawImage(this.wallDepthCanvas, x - depth * 0.35 * k, y - depth * 0.45 * k, w, h);
-    }
+    // Single fast 3D extruded depth pass (no expensive shadowBlur per frame for 60fps smoothness!)
+    const depth = Math.max(4, 18 * (0.25 + t * 0.75));
+    ctx.globalAlpha = Math.min(0.95, 0.72 + t * 0.23);
+    ctx.drawImage(this.wallDepthCanvas, x - depth * 0.45, y - depth * 0.55, w, h);
 
-    ctx.shadowColor = isMissFreeze ? 'rgba(239, 68, 68, 0.95)' : 'rgba(15, 23, 42, 0.75)';
-    ctx.shadowBlur = isMissFreeze ? 36 : 24;
-
-    ctx.globalAlpha = Math.min(0.97, 0.75 + t * 0.22);
+    ctx.globalAlpha = Math.min(0.97, 0.80 + t * 0.17);
     ctx.drawImage(this.wallCanvas, x, y, w, h);
 
-    ctx.strokeStyle = isMissFreeze ? '#ef4444' : accentColor;
-    ctx.lineWidth = Math.max(2, 6 * (0.3 + t * 0.7));
-    ctx.strokeRect(x, y, w, h);
+    if (isMissFreeze) {
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(x, y, w, h);
+    } else {
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = Math.max(2, 5 * (0.3 + t * 0.7));
+      ctx.strokeRect(x, y, w, h);
+    }
     ctx.restore();
   }
 
