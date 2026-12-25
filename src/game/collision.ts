@@ -215,15 +215,15 @@ export interface CalibrationStatus {
 export function getCalibrationTargets(isDuo: boolean): StartButtonTarget[] {
   if (!isDuo) {
     return [
-      { nx: 0.31, ny: 0.21, nr: 0.068, label: '左手開始鍵' },
-      { nx: 0.69, ny: 0.21, nr: 0.068, label: '右手開始鍵' },
+      { nx: 0.37, ny: 0.24, nr: 0.085, label: '左手開始鍵' },
+      { nx: 0.63, ny: 0.24, nr: 0.085, label: '右手開始鍵' },
     ];
   }
   return [
-    { nx: 0.14, ny: 0.22, nr: 0.058, label: 'P1左' },
-    { nx: 0.38, ny: 0.22, nr: 0.058, label: 'P1右' },
-    { nx: 0.62, ny: 0.22, nr: 0.058, label: 'P2左' },
-    { nx: 0.86, ny: 0.22, nr: 0.058, label: 'P2右' },
+    { nx: 0.16, ny: 0.24, nr: 0.072, label: 'P1左' },
+    { nx: 0.36, ny: 0.24, nr: 0.072, label: 'P1右' },
+    { nx: 0.64, ny: 0.24, nr: 0.072, label: 'P2左' },
+    { nx: 0.84, ny: 0.24, nr: 0.072, label: 'P2右' },
   ];
 }
 
@@ -251,32 +251,23 @@ function isStartButtonTouched(playerMask: Uint8Array, btn: StartButtonTarget): b
       }
     }
   }
-  return total > 0 && covered / total >= 0.18;
+  return total > 0 && covered / total >= 0.10;
 }
 
 /**
- * Helper to strictly verify one player's full body (head, torso, both feet)
- * is completely inside the horizontal range [xMin, xMax] with top/bottom/side clearance.
+ * Verifies one player's full body (head, torso, legs/feet) is inside [xMin, xMax].
+ * Tuned for iPhone wide-angle front cameras at 2m-2.5m distance.
  */
 function checkPlayerInBox(
   playerMask: Uint8Array,
   xMin: number,
   xMax: number,
 ): { ok: boolean; hint: string } {
-  const width = xMax - xMin;
-  const cx = xMin + width * 0.5;
-
   let bodyPx = 0;
-  let headPx = 0; // y: 0.10 .. 0.32
-  let torsoPx = 0; // y: 0.32 .. 0.64
-  let legsPx = 0; // y: 0.64 .. 0.90
-  let leftFootPx = 0;
-  let rightFootPx = 0;
-
-  let topClipPx = 0; // y < 0.06
-  let bottomClipPx = 0; // y > 0.94
-  let leftClipPx = 0; // x < xMin + 4
-  let rightClipPx = 0; // x > xMax - 4
+  let headPx = 0; // y: 0.06 .. 0.34
+  let torsoPx = 0; // y: 0.34 .. 0.64
+  let legsPx = 0; // y: 0.64 .. 0.96
+  let topClipPx = 0; // y < 0.04
 
   for (let y = 0; y < MASK_H; y++) {
     const row = y * MASK_W;
@@ -284,39 +275,28 @@ function checkPlayerInBox(
       if (playerMask[row + x] !== 1) continue;
       bodyPx++;
 
-      if (y < MASK_H * 0.06) topClipPx++;
-      if (y > MASK_H * 0.94) bottomClipPx++;
-      if (x < xMin + 4) leftClipPx++;
-      if (x > xMax - 4) rightClipPx++;
-
-      if (y >= MASK_H * 0.10 && y < MASK_H * 0.32) headPx++;
-      else if (y >= MASK_H * 0.32 && y < MASK_H * 0.64) torsoPx++;
-      else if (y >= MASK_H * 0.64 && y <= MASK_H * 0.91) {
-        legsPx++;
-        if (x < cx) leftFootPx++;
-        else rightFootPx++;
-      }
+      if (y < MASK_H * 0.04) topClipPx++;
+      if (y >= MASK_H * 0.06 && y < MASK_H * 0.34) headPx++;
+      else if (y >= MASK_H * 0.34 && y < MASK_H * 0.64) torsoPx++;
+      else if (y >= MASK_H * 0.64 && y <= MASK_H * 0.96) legsPx++;
     }
   }
 
-  if (bodyPx < 350) {
-    return { ok: false, hint: '尚未偵測到完整身影，請站入框線內' };
+  if (bodyPx < 220) {
+    return { ok: false, hint: '尚未偵測到身影，請站入框線內' };
   }
-  if (topClipPx > 35 || bottomClipPx > 65) {
-    return { ok: false, hint: '頭或腳貼到畫面邊緣了，請往後退讓全身完整入鏡' };
+  if (topClipPx > 90) {
+    return { ok: false, hint: '頭頂太高貼邊了，請稍微退後一點' };
   }
-  if (leftClipPx > 45 || rightClipPx > 45) {
-    return { ok: false, hint: '身體超出框線左右邊緣，請往框線中央移動' };
-  }
-  if (headPx < 45 || torsoPx < 150 || legsPx < 90 || leftFootPx < 25 || rightFootPx < 25) {
-    return { ok: false, hint: '請退後站好，確保頭、軀幹與雙腳都明確在框內' };
+  if (headPx < 25 || torsoPx < 85 || legsPx < 45) {
+    return { ok: false, hint: '請稍微退後，讓頭、身體與雙腳都進入畫面' };
   }
 
   return { ok: true, hint: '全身已入鏡！請雙手同時觸碰高處開始鍵' };
 }
 
 /**
- * Calibration check: requires full body in frame AND both hands touching the high START buttons for 2s.
+ * Calibration check: requires full body in frame AND both hands touching the high START buttons.
  */
 export function checkCalibrationReady(playerMask: Uint8Array, isDuo: boolean): CalibrationStatus {
   const targets = getCalibrationTargets(isDuo);
@@ -324,7 +304,7 @@ export function checkCalibrationReady(playerMask: Uint8Array, isDuo: boolean): C
   const allTouched = hits.every(Boolean);
 
   if (!isDuo) {
-    const res = checkPlayerInBox(playerMask, 48, 208);
+    const res = checkPlayerInBox(playerMask, 32, 224);
     if (!res.ok) {
       return { ready: false, hint: res.hint, targets, hits };
     }
@@ -344,15 +324,15 @@ export function checkCalibrationReady(playerMask: Uint8Array, isDuo: boolean): C
     };
   }
 
-  // Duo: check center seam (x in 120..136) is clear
+  // Duo: check center seam (x in 122..134) is clear
   let seamPx = 0;
   for (let y = 0; y < MASK_H; y++) {
     const row = y * MASK_W;
-    for (let x = 120; x <= 136; x++) {
+    for (let x = 122; x <= 134; x++) {
       if (playerMask[row + x] === 1) seamPx++;
     }
   }
-  if (seamPx > 120) {
+  if (seamPx > 220) {
     return {
       ready: false,
       hint: '雙人請分別站往左右兩側框內，勿重疊中央線',
@@ -361,13 +341,13 @@ export function checkCalibrationReady(playerMask: Uint8Array, isDuo: boolean): C
     };
   }
 
-  const p1 = checkPlayerInBox(playerMask, 12, 118);
-  const p2 = checkPlayerInBox(playerMask, 138, 244);
+  const p1 = checkPlayerInBox(playerMask, 8, 120);
+  const p2 = checkPlayerInBox(playerMask, 136, 248);
 
   if (!p1.ok && !p2.ok) {
     return {
       ready: false,
-      hint: 'P1 與 P2 請退後站入左右框內（需完整看到頭與雙腳）',
+      hint: 'P1 與 P2 請退後站入左右框內（需看到頭與雙腳）',
       targets,
       hits,
     };

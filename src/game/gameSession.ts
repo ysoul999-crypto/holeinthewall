@@ -323,11 +323,11 @@ export class GameSession {
       const calib = checkCalibrationReady(playerMask, this.isDuo);
       if (calib.ready) {
         this.calibHoldMs += dtMs;
-        if (this.calibHoldMs >= 2000) {
+        if (this.calibHoldMs >= 1600) {
           this.beginCountdown();
         }
       } else {
-        this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 1.5);
+        this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 0.4);
       }
       const prefixHint =
         this.phase === 'stage_break'
@@ -338,7 +338,7 @@ export class GameSession {
         canvasW,
         canvasH,
         this.isDuo,
-        this.calibHoldMs / 2000,
+        this.calibHoldMs / 1600,
         prefixHint,
         calib.targets,
         calib.hits,

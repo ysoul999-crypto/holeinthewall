@@ -40,7 +40,7 @@ body {
     env(safe-area-inset-left);
 }
 
-/* 16:9 Landscape-First Stage Frame */
+/* 16:9 Landscape-First Stage Frame on Desktop; Full-bleed edge-to-edge on Mobile */
 .stage-frame {
   position: relative;
   width: min(100vw, calc(100dvh * 16 / 9));
@@ -50,6 +50,24 @@ body {
   overflow: hidden;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
   border: 2px solid rgba(148, 163, 184, 0.2);
+}
+
+@media (max-width: 1024px), (pointer: coarse) {
+  #app {
+    padding: 0;
+  }
+  .stage-frame {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+  #game-canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 
 .hidden {

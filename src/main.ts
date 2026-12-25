@@ -309,6 +309,15 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
   // iOS Safari requirement: resume AudioContext directly inside user gesture
   await beatEngine.ensureContext();
 
+  // Request browser fullscreen on devices that support it (Android/Desktop)
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    // iOS Safari does not support Element.requestFullscreen on divs; ignore gracefully
+  }
+
   const badge = document.getElementById('vision-badge')!;
   if (forceDemo) {
     visionSegmenter.enableDemoMode();
