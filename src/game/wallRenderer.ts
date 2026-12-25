@@ -47,10 +47,21 @@ export class WallRenderer {
     this.collisionCtx = this.collisionCanvas.getContext('2d')!;
   }
 
+  private getRunwayGeometry(canvasW: number, canvasH: number, isDuo: boolean) {
+    const cx = canvasW * 0.5;
+    const trackTopY = canvasH * 0.36;
+    const frontFloorY = canvasH;
+    const railLeftTopX = cx - canvasW * (isDuo ? 0.22 : 0.16);
+    const railRightTopX = cx + canvasW * (isDuo ? 0.22 : 0.16);
+    const railLeftBotX = 0;
+    const railRightBotX = canvasW;
+    return { cx, trackTopY, frontFloorY, railLeftTopX, railRightTopX, railLeftBotX, railRightBotX };
+  }
+
   /**
    * Renders the classic Fuji TV Brain Wall studio backdrop matching the reference:
    * - Wide yellow semi-transparent runway with dashed center line
-   * - White/silver outer track rails & studio arch
+   * - White/silver outer track rails & starting truss gate resting on trackTopY
    * - Red "PLAY AREA" mat at the front bottom
    */
   public renderStudioEnvironment(
@@ -62,9 +73,15 @@ export class WallRenderer {
     kickPulse: number,
     isDuo = false,
   ): void {
-    const cx = canvasW * 0.5;
-    const horizonY = canvasH * 0.24;
-    const poolTopY = canvasH * 0.80;
+    const {
+      cx,
+      trackTopY,
+      railLeftTopX,
+      railRightTopX,
+      railLeftBotX,
+      railRightBotX,
+    } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
+    const poolTopY = canvasH * 0.78;
 
     ctx.save();
 
@@ -97,23 +114,27 @@ export class WallRenderer {
     drawSpotlight(canvasW * 0.12, -0.35, 'rgba(244, 114, 182, 0.14)');
     drawSpotlight(canvasW * 0.88, 0.35, 'rgba(56, 189, 248, 0.14)');
 
-    // 3. Distant White Truss Arch (wide enough for Solo or Duo)
-    const archW = canvasW * (isDuo ? 0.38 : 0.26) * kickPulse;
-    const archH = canvasH * 0.24 * kickPulse;
-    const archX = cx - archW / 2;
-    const archY = horizonY - archH * 0.45;
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(archX, archY, archW, archH);
+    // 3. Starting White Truss Gate sitting directly on trackTopY
+    const gateW = (railRightTopX - railLeftTopX) * kickPulse;
+    const gateH = gateW * (9 / 16);
+    const gateX = cx - gateW / 2;
+    const gateY = trackTopY - gateH;
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(gateX - 10, gateY - 8, gateW + 20, gateH + 8);
+    // Side truss ladder bars
+    ctx.lineWidth = 2;
+    for (let r = 1; r <= 4; r++) {
+      const ry = gateY + (gateH * r) / 5;
+      ctx.beginPath();
+      ctx.moveTo(gateX - 10, ry);
+      ctx.lineTo(gateX, ry);
+      ctx.moveTo(gateX + gateW, ry);
+      ctx.lineTo(gateX + gateW + 10, ry);
+      ctx.stroke();
+    }
 
-    // 4. Wide 3D Perspective Yellow Transparent Runway (wider in Duo mode!)
-    const railLeftTopX = cx - canvasW * (isDuo ? 0.19 : 0.13);
-    const railRightTopX = cx + canvasW * (isDuo ? 0.19 : 0.13);
-    const railLeftBotX = canvasW * (isDuo ? 0.02 : 0.08);
-    const railRightBotX = canvasW * (isDuo ? 0.98 : 0.92);
-    const trackTopY = horizonY + archH * 0.55;
-
-    // Subtle turquoise pool flanks outside the runway
+    // 4. Subtle turquoise pool flanks outside the runway
     const poolGrad = ctx.createLinearGradient(0, poolTopY - 30, 0, canvasH);
     poolGrad.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
     poolGrad.addColorStop(1, 'rgba(14, 116, 144, 0.42)');
@@ -155,7 +176,7 @@ export class WallRenderer {
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(topX, trackTopY);
@@ -261,31 +282,44 @@ export class WallRenderer {
     kickPulse: number,
     accentColor: string,
     isMissFreeze = false,
+    isDuo = false,
   ): void {
-    const drawScale = scale * kickPulse;
-    const w = canvasW * drawScale;
-    const h = canvasH * drawScale;
-    const x = (canvasW - w) * 0.5;
-    const centerY = canvasH * (0.42 + Math.min(1, scale) * 0.08);
-    const y = centerY - h * 0.5;
+    const {
+      trackTopY,
+      frontFloorY,
+      railLeftTopX,
+      railRightTopX,
+      railLeftBotX,
+      railRightBotX,
+    } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
+
+    // Map scale [0.20..1.00] -> runway progress t [0..1]
+    const t = Math.max(0, Math.min(1.03, (scale - 0.2) / 0.8));
+    const lx = railLeftTopX + t * (railLeftBotX - railLeftTopX);
+    const rx = railRightTopX + t * (railRightBotX - railRightTopX);
+    const w = (rx - lx) * kickPulse;
+    const h = w * (9 / 16);
+    const bottomY = trackTopY + t * (frontFloorY - trackTopY);
+    const x = (lx + rx) * 0.5 - w * 0.5;
+    const y = bottomY - h;
 
     ctx.save();
     // Draw 3D extruded back-thickness slices (hole is cut out, so center stays 100% transparent!)
-    const depth = Math.max(4, 22 * scale);
-    ctx.globalAlpha = Math.min(0.92, 0.45 + scale * 0.47);
+    const depth = Math.max(4, 22 * (0.25 + t * 0.75));
+    ctx.globalAlpha = Math.min(0.94, 0.65 + t * 0.3);
     for (let s = 3; s >= 1; s--) {
-      const t = s / 3;
-      ctx.drawImage(this.wallDepthCanvas, x - depth * 0.35 * t, y - depth * 0.55 * t, w, h);
+      const k = s / 3;
+      ctx.drawImage(this.wallDepthCanvas, x - depth * 0.35 * k, y - depth * 0.45 * k, w, h);
     }
 
     ctx.shadowColor = isMissFreeze ? 'rgba(239, 68, 68, 0.95)' : 'rgba(15, 23, 42, 0.75)';
     ctx.shadowBlur = isMissFreeze ? 36 : 24;
 
-    ctx.globalAlpha = Math.min(0.96, 0.52 + scale * 0.48);
+    ctx.globalAlpha = Math.min(0.97, 0.75 + t * 0.22);
     ctx.drawImage(this.wallCanvas, x, y, w, h);
 
     ctx.strokeStyle = isMissFreeze ? '#ef4444' : accentColor;
-    ctx.lineWidth = Math.max(2, 6 * scale);
+    ctx.lineWidth = Math.max(2, 6 * (0.3 + t * 0.7));
     ctx.strokeRect(x, y, w, h);
     ctx.restore();
   }

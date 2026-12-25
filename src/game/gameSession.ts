@@ -360,15 +360,16 @@ export class GameSession {
       const digitText = step < 3 ? String(3 - step) : 'GO!';
       const subLabel = `${Math.min(20, this.questionIdx + 1)} / 20`;
 
-      // Show the upcoming pink wall waiting at the back gate during countdown!
+      // Show the upcoming pink wall waiting right inside the back gate (scale 0.20 -> t=0)
       this.renderer.renderApproachingWall(
         ctx,
         canvasW,
         canvasH,
-        0.24,
+        0.20,
         this.kickPulse,
         this.stageCfg.accentColor,
         false,
+        this.isDuo,
       );
 
       this.renderer.renderZoomCountdown(
@@ -407,6 +408,7 @@ export class GameSession {
         this.kickPulse,
         this.stageCfg.accentColor,
         false,
+        this.isDuo,
       );
 
       // Render active orbs in front of approaching wall
@@ -425,6 +427,7 @@ export class GameSession {
         1.0,
         '#ef4444',
         true,
+        this.isDuo,
       );
       if (this.missCollisionMask) {
         this.renderer.renderCollisionOverlay(ctx, canvasW, canvasH, this.missCollisionMask);
