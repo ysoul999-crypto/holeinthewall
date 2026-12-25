@@ -81,11 +81,8 @@
           <div id="judgment-center" class="judgment-center"></div>
 
           <div class="hud-bottom">
-            <div class="next-card">
-              <span>NEXT 預覽</span>
-              <canvas id="next-canvas" width="128" height="72"></canvas>
-            </div>
-            <div id="pose-banner" class="pose-banner">
+            <div></div>
+            <div id="pose-banner" class="pose-banner hidden">
               <div class="pose-name" id="pose-name">準備站位</div>
               <div class="pose-tag" id="pose-tag">請站入框內並舉起雙手 2 秒</div>
             </div>
@@ -116,7 +113,7 @@
           <div class="st-num">${o?"🔒 ":""}Stage ${a.stage}</div>
           <div class="st-bpm">${a.bpm} BPM・${a.beatsPerWall}拍</div>
         </button>
-      `}).join(""),r.querySelectorAll(".stage-chip:not(.locked)").forEach(a=>{a.addEventListener("click",()=>{Vt=Number(a.dataset.stage),Qe()})})}}async function e0(e){await F.ensureContext(),F.playStartCountdownBeep(!0);const t=document.getElementById("vision-badge");if(e)Me.enableDemoMode(),t.textContent="🤖 模擬玩家模式";else if(!br||!Me.isReady()||Me.isDemoMode()){br=!0;const l=document.getElementById("cam-video"),d=await Me.init(l,c=>{t.textContent=c});d.ok?t.textContent=`📷 去背就緒 (${d.backend})`:t.textContent=`🤖 ${d.error??"模擬模式"}`}const s=Q1(),i=Xe==="challenge"?1:Vt;document.body.classList.add("is-playing"),document.getElementById("home-screen").classList.add("hidden"),document.getElementById("results-modal").classList.add("hidden"),document.getElementById("game-screen").classList.remove("hidden"),oi(),Ge=new W1(s,i,w,t2,l=>{oi(),ri=l,s2(l)});const n=document.getElementById("game-canvas"),r=n.getContext("2d"),a=document.getElementById("next-canvas"),o=l=>{Ge&&(Ge.tick(r,n.width,n.height,a,l),ws=requestAnimationFrame(o))};ws=requestAnimationFrame(o)}function oi(){ws!==null&&(cancelAnimationFrame(ws),ws=null),Ge&&(Ge.dispose(),Ge=null)}function t2(e){const t=document.getElementById("hud-left"),s=document.getElementById("hud-center"),i=document.getElementById("hud-right"),n=document.getElementById("judgment-center"),r=document.getElementById("btn-skip-calib");if(r.classList.toggle("hidden",e.phase!=="calibrating"&&e.phase!=="stage_break"),e.phase==="stage_break"?r.textContent=`▶ 準備好了！開始 Stage ${e.stageCfg.stage}`:r.textContent="⏭ 略過站位",e.mode==="duo-versus"&&e.p2)i.classList.remove("hidden"),t.innerHTML=`
+      `}).join(""),r.querySelectorAll(".stage-chip:not(.locked)").forEach(a=>{a.addEventListener("click",()=>{Vt=Number(a.dataset.stage),Qe()})})}}async function e0(e){await F.ensureContext(),F.playStartCountdownBeep(!0);const t=document.getElementById("vision-badge");if(e)Me.enableDemoMode(),t.textContent="🤖 模擬玩家模式";else if(!br||!Me.isReady()||Me.isDemoMode()){br=!0;const o=document.getElementById("cam-video"),l=await Me.init(o,d=>{t.textContent=d});l.ok?t.textContent=`📷 去背就緒 (${l.backend})`:t.textContent=`🤖 ${l.error??"模擬模式"}`}const s=Q1(),i=Xe==="challenge"?1:Vt;document.body.classList.add("is-playing"),document.getElementById("home-screen").classList.add("hidden"),document.getElementById("results-modal").classList.add("hidden"),document.getElementById("game-screen").classList.remove("hidden"),oi(),Ge=new W1(s,i,w,t2,o=>{oi(),ri=o,s2(o)});const n=document.getElementById("game-canvas"),r=n.getContext("2d"),a=o=>{Ge&&(Ge.tick(r,n.width,n.height,null,o),ws=requestAnimationFrame(a))};ws=requestAnimationFrame(a)}function oi(){ws!==null&&(cancelAnimationFrame(ws),ws=null),Ge&&(Ge.dispose(),Ge=null)}function t2(e){const t=document.getElementById("hud-left"),s=document.getElementById("hud-center"),i=document.getElementById("hud-right"),n=document.getElementById("judgment-center"),r=document.getElementById("btn-skip-calib");if(r.classList.toggle("hidden",e.phase!=="calibrating"&&e.phase!=="stage_break"),e.phase==="stage_break"?r.textContent=`▶ 準備好了！開始 Stage ${e.stageCfg.stage}`:r.textContent="⏭ 略過站位",e.mode==="duo-versus"&&e.p2)i.classList.remove("hidden"),t.innerHTML=`
       <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${e.p1.hp} HP</div>
       <div class="hp-bar-wrap"><div class="hp-bar-fill ${e.p1.hp<=30?"low":""}" style="width:${e.p1.hp}%"></div></div>
       <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${e.p1.sabotageEnergy}%"></div></div>

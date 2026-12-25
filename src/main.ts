@@ -116,11 +116,8 @@ function buildShell(): void {
           <div id="judgment-center" class="judgment-center"></div>
 
           <div class="hud-bottom">
-            <div class="next-card">
-              <span>NEXT 預覽</span>
-              <canvas id="next-canvas" width="128" height="72"></canvas>
-            </div>
-            <div id="pose-banner" class="pose-banner">
+            <div></div>
+            <div id="pose-banner" class="pose-banner hidden">
               <div class="pose-name" id="pose-name">準備站位</div>
               <div class="pose-tag" id="pose-tag">請站入框內並舉起雙手 2 秒</div>
             </div>
@@ -340,11 +337,10 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
 
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
-  const nextCanvas = document.getElementById('next-canvas') as HTMLCanvasElement;
 
   const loop = (nowMs: number) => {
     if (!activeSession) return;
-    activeSession.tick(ctx, canvas.width, canvas.height, nextCanvas, nowMs);
+    activeSession.tick(ctx, canvas.width, canvas.height, null, nowMs);
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
