@@ -126,7 +126,7 @@ export class BeatEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = this.marioKartBuffer;
       const gain = this.ctx.createGain();
-      gain.gain.value = 1.4;
+      gain.gain.value = 1.0;
       src.connect(gain);
       gain.connect(this.sfxGain);
       src.onended = () => onEnded?.();
@@ -135,7 +135,8 @@ export class BeatEngine {
     }
     if (this.marioKartAudio) {
       this.marioKartAudio.currentTime = 0;
-      this.marioKartAudio.volume = Math.min(1, this.sfxVolume);
+      this.marioKartAudio.muted = this.sfxMuted;
+      this.marioKartAudio.volume = this.sfxMuted ? 0 : Math.max(0, Math.min(1, this.sfxVolume));
       this.marioKartAudio.onended = () => onEnded?.();
       void this.marioKartAudio.play().catch(() => {
         this.playStartCountdownBeep(false);
@@ -162,10 +163,18 @@ export class BeatEngine {
   }
 
   private applyVolumes(): void {
+    if (this.marioKartAudio) {
+      this.marioKartAudio.volume = this.sfxMuted ? 0 : Math.max(0, Math.min(1, this.sfxVolume));
+      this.marioKartAudio.muted = this.sfxMuted;
+    }
     if (!this.ctx || !this.bgmGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : this.bgmVolume * 0.78, now, 0.02);
-    this.sfxGain.gain.setTargetAtTime(this.sfxMuted ? 0 : this.sfxVolume * 0.95, now, 0.02);
+    const bgmTarget = this.bgmMuted ? 0 : this.bgmVolume * 0.78;
+    const sfxTarget = this.sfxMuted ? 0 : this.sfxVolume * 0.95;
+    this.bgmGain.gain.cancelScheduledValues(now);
+    this.sfxGain.gain.cancelScheduledValues(now);
+    this.bgmGain.gain.setValueAtTime(bgmTarget, now);
+    this.sfxGain.gain.setValueAtTime(sfxTarget, now);
   }
 
   public setStageConfig(cfg: StageConfig): void {
