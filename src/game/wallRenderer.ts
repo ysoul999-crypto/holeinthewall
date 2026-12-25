@@ -48,11 +48,10 @@ export class WallRenderer {
   }
 
   /**
-   * Renders the iconic Brain Wall / Hole in the Wall TV studio backdrop:
-   * - Sweeping studio spotlights & neon truss arch
-   * - Perspective metallic track rails leading from back arch to front deck
-   * - Turquoise swimming pool with animated ripples at the bottom
-   * - Player standing deck platform
+   * Renders the classic Fuji TV Brain Wall studio backdrop matching the reference:
+   * - Wide yellow semi-transparent runway with dashed center line
+   * - White/silver outer track rails & studio arch
+   * - Red "PLAY AREA" mat at the front bottom
    */
   public renderStudioEnvironment(
     ctx: CanvasRenderingContext2D,
@@ -61,6 +60,7 @@ export class WallRenderer {
     nowMs: number,
     accentColor: string,
     kickPulse: number,
+    isDuo = false,
   ): void {
     const cx = canvasW * 0.5;
     const horizonY = canvasH * 0.24;
@@ -68,14 +68,14 @@ export class WallRenderer {
 
     ctx.save();
 
-    // 1. Studio ceiling / side vignette framing (keeps center 80% clear for camera)
-    const topGrad = ctx.createLinearGradient(0, 0, 0, canvasH * 0.28);
-    topGrad.addColorStop(0, 'rgba(9, 14, 28, 0.85)');
+    // 1. Studio ceiling vignette
+    const topGrad = ctx.createLinearGradient(0, 0, 0, canvasH * 0.26);
+    topGrad.addColorStop(0, 'rgba(9, 14, 28, 0.72)');
     topGrad.addColorStop(1, 'rgba(9, 14, 28, 0)');
     ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, canvasW, canvasH * 0.28);
+    ctx.fillRect(0, 0, canvasW, canvasH * 0.26);
 
-    // 2. Sweeping TV Studio Spotlights from top corners
+    // 2. Sweeping TV Studio Spotlights
     const beamSway = Math.sin(nowMs * 0.0014) * 0.12;
     const drawSpotlight = (originX: number, baseAngle: number, color: string) => {
       ctx.save();
@@ -94,53 +94,36 @@ export class WallRenderer {
       ctx.fill();
       ctx.restore();
     };
-    drawSpotlight(canvasW * 0.12, -0.35, 'rgba(56, 189, 248, 0.14)');
-    drawSpotlight(canvasW * 0.88, 0.35, 'rgba(244, 114, 182, 0.14)');
+    drawSpotlight(canvasW * 0.12, -0.35, 'rgba(244, 114, 182, 0.14)');
+    drawSpotlight(canvasW * 0.88, 0.35, 'rgba(56, 189, 248, 0.14)');
 
-    // 3. Distant Studio Arch (where the wall emerges at scale 0.2)
-    const archW = canvasW * 0.24 * kickPulse;
+    // 3. Distant White Truss Arch (wide enough for Solo or Duo)
+    const archW = canvasW * (isDuo ? 0.38 : 0.26) * kickPulse;
     const archH = canvasH * 0.24 * kickPulse;
     const archX = cx - archW / 2;
     const archY = horizonY - archH * 0.45;
-    ctx.strokeStyle = accentColor;
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
     ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.55;
     ctx.strokeRect(archX, archY, archW, archH);
-    ctx.globalAlpha = 1;
 
-    // 4. 3D Perspective Runway / Track (from distant arch to front deck)
-    const railLeftTopX = cx - canvasW * 0.12;
-    const railRightTopX = cx + canvasW * 0.12;
-    const railLeftBotX = canvasW * 0.10;
-    const railRightBotX = canvasW * 0.90;
+    // 4. Wide 3D Perspective Yellow Transparent Runway (wider in Duo mode!)
+    const railLeftTopX = cx - canvasW * (isDuo ? 0.19 : 0.13);
+    const railRightTopX = cx + canvasW * (isDuo ? 0.19 : 0.13);
+    const railLeftBotX = canvasW * (isDuo ? 0.02 : 0.08);
+    const railRightBotX = canvasW * (isDuo ? 0.98 : 0.92);
     const trackTopY = horizonY + archH * 0.55;
 
-    // Turquoise Swimming Pool flanking & below the runway (semi-transparent)
-    const poolGrad = ctx.createLinearGradient(0, poolTopY - 40, 0, canvasH);
-    poolGrad.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
-    poolGrad.addColorStop(0.5, 'rgba(14, 116, 144, 0.62)');
-    poolGrad.addColorStop(1, 'rgba(15, 23, 42, 0.85)');
+    // Subtle turquoise pool flanks outside the runway
+    const poolGrad = ctx.createLinearGradient(0, poolTopY - 30, 0, canvasH);
+    poolGrad.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
+    poolGrad.addColorStop(1, 'rgba(14, 116, 144, 0.42)');
     ctx.fillStyle = poolGrad;
-    ctx.fillRect(0, poolTopY - 30, canvasW, canvasH - (poolTopY - 30));
+    ctx.fillRect(0, poolTopY - 20, canvasW, canvasH - (poolTopY - 20));
 
-    // Animated water ripples
-    ctx.strokeStyle = 'rgba(165, 243, 252, 0.38)';
-    ctx.lineWidth = 2;
-    for (let r = 0; r < 4; r++) {
-      const ry = poolTopY - 12 + r * 24;
-      ctx.beginPath();
-      for (let x = 0; x <= canvasW; x += 32) {
-        const wave = Math.sin(x * 0.02 + nowMs * 0.004 + r * 1.5) * 3;
-        if (x === 0) ctx.moveTo(x, ry + wave);
-        else ctx.lineTo(x, ry + wave);
-      }
-      ctx.stroke();
-    }
-
-    // Raised 3D Perspective Runway Surface (semi-transparent so player legs stay visible)
+    // Yellow semi-transparent runway floor (matching the Brain Wall reference!)
     const runwayGrad = ctx.createLinearGradient(0, trackTopY, 0, canvasH);
-    runwayGrad.addColorStop(0, 'rgba(30, 41, 59, 0.45)');
-    runwayGrad.addColorStop(1, 'rgba(15, 23, 42, 0.65)');
+    runwayGrad.addColorStop(0, 'rgba(250, 204, 21, 0.36)');
+    runwayGrad.addColorStop(1, 'rgba(234, 179, 8, 0.48)');
     ctx.fillStyle = runwayGrad;
     ctx.beginPath();
     ctx.moveTo(railLeftTopX, trackTopY);
@@ -150,98 +133,69 @@ export class WallRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Animated runway speed chevrons & sleepers
-    const scroll = (nowMs * 0.0024) % 1;
-    for (let i = 0; i < 8; i++) {
-      const t = (i / 8 + scroll / 8) % 1;
-      const persp = t * t;
-      const y = trackTopY + persp * (canvasH - trackTopY);
-      const lx = railLeftTopX + persp * (railLeftBotX - railLeftTopX);
-      const rx = railRightTopX + persp * (railRightBotX - railRightTopX);
+    // Dashed center line down the yellow runway
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([16, 14]);
+    ctx.beginPath();
+    ctx.moveTo(cx, trackTopY);
+    ctx.lineTo(cx, canvasH * 0.87);
+    ctx.stroke();
+    ctx.restore();
 
-      ctx.strokeStyle = `rgba(251, 191, 36, ${0.18 + persp * 0.45})`;
-      ctx.lineWidth = 2 + persp * 3;
-      ctx.beginPath();
-      ctx.moveTo(lx + 10, y);
-      ctx.lineTo(cx, y + 10 * persp);
-      ctx.lineTo(rx - 10, y);
-      ctx.stroke();
-    }
-
-    // Twin 3D Metallic Track Rails & Elevated Walkway Side Walls
+    // White/silver 3D side track curbs
     const drawRail = (topX: number, botX: number, side: -1 | 1) => {
-      // 3D vertical drop-off side wall of the elevated walkway into the pool
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.beginPath();
-      ctx.moveTo(topX, trackTopY + 6);
-      ctx.lineTo(botX, canvasH);
-      ctx.lineTo(botX + side * 34, canvasH);
-      ctx.lineTo(topX + side * 12, trackTopY + 12);
-      ctx.closePath();
-      ctx.fill();
-
-      // Raised 3D rail top surface
-      ctx.fillStyle = 'rgba(71, 85, 105, 0.92)';
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
       ctx.beginPath();
       ctx.moveTo(topX, trackTopY);
-      ctx.lineTo(topX + side * 10, trackTopY);
-      ctx.lineTo(botX + side * 26, canvasH);
+      ctx.lineTo(topX + side * 12, trackTopY);
+      ctx.lineTo(botX + side * 28, canvasH);
       ctx.lineTo(botX, canvasH);
       ctx.closePath();
       ctx.fill();
 
-      // Bright metallic rail top edge
-      ctx.strokeStyle = '#f1f5f9';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(topX, trackTopY);
       ctx.lineTo(botX, canvasH);
       ctx.stroke();
 
-      // 3D Guardrail posts along the walkway
-      for (let p = 1; p <= 5; p++) {
-        const pt = (p / 5) * (p / 5);
-        const px = topX + pt * (botX - topX) + side * (4 + pt * 10);
-        const py = trackTopY + pt * (canvasH - trackTopY);
-        const postH = 12 + pt * 26;
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 2 + pt * 2;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px, py - postH);
-        ctx.stroke();
-      }
-
-      // Glowing accent guide line
       ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(topX + side * 5, trackTopY);
+      ctx.moveTo(topX + side * 6, trackTopY);
       ctx.lineTo(botX + side * 14, canvasH);
       ctx.stroke();
     };
     drawRail(railLeftTopX, railLeftBotX, -1);
     drawRail(railRightTopX, railRightBotX, 1);
 
-    // 6. Player Standing Stage Deck (semi-transparent platform with yellow/red studio trim)
-    const deckW = canvasW * 0.56;
+    // 5. Red "PLAY AREA" mat at front (wide enough for 2 players in Duo mode!)
+    const deckW = canvasW * (isDuo ? 0.90 : 0.66);
     const deckX = cx - deckW / 2;
     const deckY = canvasH * 0.87;
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.84)';
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
     ctx.beginPath();
-    ctx.moveTo(deckX + 24, deckY);
-    ctx.lineTo(deckX + deckW - 24, deckY);
+    ctx.moveTo(deckX + 22, deckY);
+    ctx.lineTo(deckX + deckW - 22, deckY);
     ctx.lineTo(deckX + deckW, canvasH);
     ctx.lineTo(deckX, canvasH);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(deckX + 24, deckY);
-    ctx.lineTo(deckX + deckW - 24, deckY);
+    ctx.moveTo(deckX + 22, deckY);
+    ctx.lineTo(deckX + deckW - 22, deckY);
     ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+    ctx.font = '900 20px ui-monospace, SFMono-Regular, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('PLAY AREA', cx, canvasH * 0.95);
 
     ctx.restore();
   }
@@ -265,98 +219,32 @@ export class WallRenderer {
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Light-to-medium gray styrofoam/stone base (avoids pitch black edge confusion)
+    // 1. Classic All-Pink Brain Wall base (vibrant pink with subtle studio shading)
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#b0b8c4');
-    grad.addColorStop(0.5, stageCfg.wallTint);
-    grad.addColorStop(1, '#717a88');
+    grad.addColorStop(0, '#f472b6');
+    grad.addColorStop(0.5, '#e15b86');
+    grad.addColorStop(1, '#db4a78');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Brick / Styrofoam block mortar grid
-    ctx.save();
-    const rows = 9;
-    const cols = 12;
-    const rowH = h / rows;
-    const colW = w / cols;
-    const seed = question.chiselSeed;
-
-    for (let r = 0; r < rows; r++) {
-      const offset = r % 2 === 0 ? 0 : colW * 0.5;
-      for (let c = -1; c <= cols; c++) {
-        const bx = c * colW + offset;
-        const by = r * rowH;
-        const shade = ((Math.sin(seed + r * 7 + c * 13) + 1) * 0.5) * 20 - 10;
-        ctx.fillStyle = `rgba(${145 + shade}, ${152 + shade}, ${164 + shade}, 0.28)`;
-        ctx.fillRect(bx + 2, by + 2, colW - 4, rowH - 4);
-      }
-    }
-
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.42)';
-    ctx.lineWidth = 3;
-    for (let r = 1; r < rows; r++) {
-      ctx.beginPath();
-      ctx.moveTo(0, r * rowH);
-      ctx.lineTo(w, r * rowH);
-      ctx.stroke();
-    }
-    for (let r = 0; r < rows; r++) {
-      const offset = r % 2 === 0 ? 0 : colW * 0.5;
-      for (let c = 0; c <= cols; c++) {
-        const bx = c * colW + offset;
-        ctx.beginPath();
-        ctx.moveTo(bx, r * rowH);
-        ctx.lineTo(bx, (r + 1) * rowH);
-        ctx.stroke();
-      }
-    }
-
-    // 3. Chisel cracks across wall
-    ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
-    ctx.lineWidth = 2.5;
-    for (let i = 0; i < 14; i++) {
-      const sx = ((Math.sin(seed * 3.1 + i * 17) + 1) * 0.5) * w;
-      const sy = ((Math.cos(seed * 2.3 + i * 11) + 1) * 0.5) * h;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.sin(i * 4.2) * 38, sy + Math.cos(i * 3.7) * 28);
-      ctx.lineTo(sx + Math.sin(i * 7.1) * 65, sy + Math.cos(i * 5.9) * 45);
-      ctx.stroke();
-    }
-
-    // 4. Variety-show yellow/black hazard base bar at bottom edge of the sliding wall
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(0, h - 22, w, 22);
-    ctx.fillStyle = '#1e293b';
-    for (let sx = -24; sx < w + 24; sx += 36) {
-      ctx.beginPath();
-      ctx.moveTo(sx, h);
-      ctx.lineTo(sx + 16, h);
-      ctx.lineTo(sx + 28, h - 22);
-      ctx.lineTo(sx + 12, h - 22);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 5. Cut out hole on front wallCanvas
+    // 2. Cut out hole on front wallCanvas
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = '#000';
     drawHoleShapes(ctx, question.shapes, w, h, 0);
     ctx.restore();
 
-    // 6. Outer metallic studio frame around the wall
+    // 3. White metal truss frame around the pink wall (just like the TV show!)
     ctx.save();
-    ctx.strokeStyle = stageCfg.accentColor;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
     ctx.restore();
 
-    // 7. Prepare 3D Extruded Depth Layer (same hole cut out so center stays 100% transparent!)
+    // 4. Prepare 3D Extruded Depth Layer (light-pink/white styrofoam thickness, hole cut out so center stays 100% transparent!)
     const dCtx = this.wallDepthCtx;
     dCtx.clearRect(0, 0, w, h);
-    dCtx.fillStyle = '#334155';
+    dCtx.fillStyle = '#fbcfe8';
     dCtx.fillRect(0, 0, w, h);
     dCtx.save();
     dCtx.globalCompositeOperation = 'destination-out';
@@ -438,7 +326,7 @@ export class WallRenderer {
     ctx.clearRect(0, 0, w, h);
     if (!question) return;
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#e15b86';
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();

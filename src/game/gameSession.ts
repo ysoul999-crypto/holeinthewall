@@ -203,6 +203,8 @@ export class GameSession {
     this.phase = 'wall_countdown';
     this.countdownTimer = 0;
     this.countdownAudioDone = false;
+    // Prepare the upcoming pink wall right away so players can see it waiting during countdown!
+    this.renderer.prepareWallTexture(q, this.stageCfg, q.mirrored);
     beatEngine.stopWallCycle();
     this.countdownDurationMs = beatEngine.playMarioKartCountdown(() => {
       this.countdownAudioDone = true;
@@ -307,7 +309,7 @@ export class GameSession {
     // Draw mirrored camera feed at 80% visibility
     this.drawCameraBackground(ctx, canvasW, canvasH);
 
-    // Draw Brain Wall TV studio environment (pool, track rails, spotlights, deck)
+    // Draw Brain Wall TV studio environment (yellow transparent runway, PLAY AREA, spotlights)
     this.renderer.renderStudioEnvironment(
       ctx,
       canvasW,
@@ -315,6 +317,7 @@ export class GameSession {
       nowMs,
       this.stageCfg.accentColor,
       this.kickPulse,
+      this.isDuo,
     );
 
     // Screen shake transform during MISS freeze
@@ -350,11 +353,23 @@ export class GameSession {
       );
     } else if (this.phase === 'wall_countdown') {
       this.countdownTimer += dtMs;
-      const stepMs = this.countdownDurationMs / 3;
-      const step = Math.min(2, Math.floor(this.countdownTimer / stepMs));
-      const digitProgress = Math.min(1, (this.countdownTimer % stepMs) / stepMs);
-      const digitText = String(3 - step);
+      // Match Mario Kart race-start cadence (~0.95s per beep: 3 -> 2 -> 1 -> GO!)
+      const beatMs = 950;
+      const step = Math.min(3, Math.floor(this.countdownTimer / beatMs));
+      const digitProgress = Math.min(1, (this.countdownTimer % beatMs) / beatMs);
+      const digitText = step < 3 ? String(3 - step) : 'GO!';
       const subLabel = `${Math.min(20, this.questionIdx + 1)} / 20`;
+
+      // Show the upcoming pink wall waiting at the back gate during countdown!
+      this.renderer.renderApproachingWall(
+        ctx,
+        canvasW,
+        canvasH,
+        0.24,
+        this.kickPulse,
+        this.stageCfg.accentColor,
+        false,
+      );
 
       this.renderer.renderZoomCountdown(
         ctx,
@@ -365,7 +380,7 @@ export class GameSession {
         subLabel,
       );
 
-      if (this.countdownAudioDone || this.countdownTimer >= this.countdownDurationMs + 400) {
+      if (this.countdownAudioDone || this.countdownTimer >= this.countdownDurationMs + 300) {
         this.startNextWall();
       }
     } else if (this.phase === 'playing') {
