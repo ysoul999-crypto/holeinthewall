@@ -586,7 +586,6 @@ export class WallRenderer {
     canvasH: number,
     digitText: string,
     digitProgress: number, // 0..1 within the current 1-second digit
-    stageTitle: string,
     subStageLabel: string,
   ): void {
     const cx = canvasW * 0.5;
@@ -598,22 +597,22 @@ export class WallRenderer {
     const alpha = digitProgress > 0.85 ? Math.max(0.15, (1 - digitProgress) / 0.15) : 1.0;
 
     ctx.save();
-    // Large sub-stage header banner
+    // Clean large (question / 20) header banner
     ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 3;
-    const bannerW = Math.min(canvasW * 0.72, 560);
-    const bannerH = 54;
+    const bannerW = 240;
+    const bannerH = 60;
     ctx.beginPath();
-    ctx.roundRect(cx - bannerW / 2, canvasH * 0.12, bannerW, bannerH, 14);
+    ctx.roundRect(cx - bannerW / 2, canvasH * 0.11, bannerW, bannerH, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#fde047';
-    ctx.font = '900 28px system-ui, sans-serif';
+    ctx.font = '900 36px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${stageTitle}・${subStageLabel}`, cx, canvasH * 0.12 + bannerH / 2);
+    ctx.fillText(subStageLabel, cx, canvasH * 0.11 + bannerH / 2);
 
     // Giant zooming 3 - 2 - 1 digit from far to near!
     ctx.translate(cx, cy);

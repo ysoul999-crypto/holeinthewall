@@ -348,7 +348,7 @@ export class GameSession {
       const step = Math.min(2, Math.floor(this.countdownTimer / 1000));
       const digitProgress = (this.countdownTimer % 1000) / 1000;
       const digitText = String(3 - step);
-      const subLabel = `第 ${Math.min(20, this.questionIdx + 1)} / 20 小關`;
+      const subLabel = `${Math.min(20, this.questionIdx + 1)} / 20`;
 
       this.renderer.renderZoomCountdown(
         ctx,
@@ -356,7 +356,6 @@ export class GameSession {
         canvasH,
         digitText,
         digitProgress,
-        this.stageCfg.title,
         subLabel,
       );
 

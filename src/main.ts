@@ -414,12 +414,10 @@ function renderHud(snap: HudSnapshot): void {
   }
 
   const subStageNum = snap.questionIndex + 1;
-  const subStageLabel =
-    snap.totalQuestions === Infinity
-      ? `第 ${subStageNum} / 20 小關`
-      : `第 ${Math.min(snap.totalQuestions, subStageNum)} / ${snap.totalQuestions} 小關`;
+  const subStageLabel = `${Math.min(20, subStageNum)} / 20`;
 
   if (snap.mode === 'duo-versus' && snap.p2) {
+    rightEl.classList.remove('hidden');
     leftEl.innerHTML = `
       <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
       <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
@@ -444,11 +442,9 @@ function renderHud(snap: HudSnapshot): void {
           : ''
       }
     `;
-    rightEl.innerHTML = `
-      <div style="font-size:13px;font-weight:900;color:${snap.stageCfg.accentColor};">${snap.stageCfg.title}</div>
-      <div class="hud-mono" style="font-size:16px;margin-top:2px;">${subStageLabel}</div>
-      <div class="hud-mono" style="font-size:11px;color:var(--text-muted);">${snap.stageCfg.bpm} BPM</div>
-    `;
+    // Remove BPM/Stage box completely in non-versus modes
+    rightEl.classList.add('hidden');
+    rightEl.innerHTML = '';
   }
 
   // Center warnings, HUGE current stage/sub-stage badge & sabotage alerts
@@ -483,7 +479,7 @@ function renderHud(snap: HudSnapshot): void {
       : '請站入框內並雙手觸碰高處開始鍵 2 秒';
   } else if (snap.phase === 'stage_break') {
     poseNameEl.textContent = `☕ 關卡休息時間｜下一關：${snap.stageCfg.title}`;
-    poseTagEl.textContent = `${snap.stageCfg.subtitle}（${snap.stageCfg.bpm} BPM）— 觸碰高處開始鍵或點右下「準備好了」`;
+    poseTagEl.textContent = `${snap.stageCfg.subtitle} — 觸碰高處開始鍵或點右下「準備好了」`;
   } else if (snap.currentQuestion) {
     poseNameEl.textContent = `【${subStageLabel}】${snap.currentQuestion.name}`;
     poseTagEl.textContent = snap.currentQuestion.funnyTag;

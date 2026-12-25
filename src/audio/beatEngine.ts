@@ -23,7 +23,8 @@ export class BeatEngine {
   private bgmFilter: BiquadFilterNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private marioKartBuffer: AudioBuffer | null = null;
-  private marioKartLoading = false;
+  private marioKartLoading: Promise<void> | null = null;
+  private marioKartAudio: HTMLAudioElement | null = null;
 
   private bgmVolume = 0.7;
   private sfxVolume = 0.85;
@@ -70,29 +71,39 @@ export class BeatEngine {
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
       this.applyVolumes();
-      void this.preloadMarioKartSfx();
+    }
+    if (!this.marioKartAudio) {
+      this.marioKartAudio = new Audio(marioKartSfxUrl);
+      this.marioKartAudio.preload = 'auto';
     }
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume();
     }
+    await this.preloadMarioKartSfx();
     return this.ctx;
   }
 
-  private async preloadMarioKartSfx(): Promise<void> {
-    if (!this.ctx || this.marioKartBuffer || this.marioKartLoading) return;
-    this.marioKartLoading = true;
-    try {
-      const resp = await fetch(marioKartSfxUrl);
-      const arr = await resp.arrayBuffer();
-      this.marioKartBuffer = await this.ctx.decodeAudioData(arr);
-    } catch {
-      // ignore if audio decode fails
-    } finally {
-      this.marioKartLoading = false;
-    }
+  private preloadMarioKartSfx(): Promise<void> {
+    if (!this.ctx || this.marioKartBuffer) return Promise.resolve();
+    if (this.marioKartLoading) return this.marioKartLoading;
+    this.marioKartLoading = (async () => {
+      try {
+        const resp = await fetch(marioKartSfxUrl);
+        const arr = await resp.arrayBuffer();
+        if (this.ctx) {
+          this.marioKartBuffer = await this.ctx.decodeAudioData(arr);
+        }
+      } catch {
+        // ignore if audio decode fails; HTMLAudio fallback remains available
+      } finally {
+        this.marioKartLoading = null;
+      }
+    })();
+    return this.marioKartLoading;
   }
 
   public playMarioKartCountdown(): void {
+    if (this.sfxMuted) return;
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
@@ -100,20 +111,16 @@ export class BeatEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = this.marioKartBuffer;
       const gain = this.ctx.createGain();
-      gain.gain.value = 1.0;
+      gain.gain.value = 1.4;
       src.connect(gain);
       gain.connect(this.sfxGain);
       src.start(this.ctx.currentTime);
-    } else {
-      // HTMLAudio fallback if AudioBuffer is still decoding
-      if (!this.sfxMuted) {
-        const audio = new Audio(marioKartSfxUrl);
-        audio.volume = this.sfxVolume;
-        void audio.play().catch(() => {
-          this.playStartCountdownBeep(false);
-        });
-      }
-      void this.preloadMarioKartSfx();
+    } else if (this.marioKartAudio) {
+      this.marioKartAudio.currentTime = 0;
+      this.marioKartAudio.volume = Math.min(1, this.sfxVolume);
+      void this.marioKartAudio.play().catch(() => {
+        this.playStartCountdownBeep(false);
+      });
     }
   }
 
