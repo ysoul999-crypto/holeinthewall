@@ -1,5 +1,24 @@
 import { JudgmentGrade, OrbKind, StageConfig } from '../types/game';
 import marioKartSfxUrl from '../../sound/mariokarts.mp3';
+import stage1BgmUrl from '../../sound/bgm/stage1.mp3';
+import stage2BgmUrl from '../../sound/bgm/stage2.mp3';
+import stage3BgmUrl from '../../sound/bgm/stage3.mp3';
+import stage4BgmUrl from '../../sound/bgm/stage4.mp3';
+import stage5BgmUrl from '../../sound/bgm/stage5.mp3';
+import stage6BgmUrl from '../../sound/bgm/stage6.mp3';
+import stage7BgmUrl from '../../sound/bgm/stage7.mp3';
+import stage8BgmUrl from '../../sound/bgm/stage8.mp3';
+
+const STAGE_BGM_URLS: Record<number, string> = {
+  1: stage1BgmUrl,
+  2: stage2BgmUrl,
+  3: stage3BgmUrl,
+  4: stage4BgmUrl,
+  5: stage5BgmUrl,
+  6: stage6BgmUrl,
+  7: stage7BgmUrl,
+  8: stage8BgmUrl,
+};
 
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD_SEC = 0.1;
@@ -28,6 +47,12 @@ export class BeatEngine {
   private marioKartBuffer: AudioBuffer | null = null;
   private marioKartLoading: Promise<void> | null = null;
   private marioKartAudio: HTMLAudioElement | null = null;
+
+  // Stage 1-8 real MP3 BGM cache & active loop source
+  private bgmBuffers = new Map<number, AudioBuffer>();
+  private bgmLoadingStage = new Set<number>();
+  private activeBgmSource: AudioBufferSourceNode | null = null;
+  private activeBgmStage = 0;
 
   private bgmVolume = 0.75;
   private sfxVolume = 0.9;
@@ -208,9 +233,74 @@ export class BeatEngine {
   }
 
   public setStageConfig(cfg: StageConfig): void {
+    const prevStage = this.stage;
     this.stage = cfg.stage;
     this.bpm = cfg.bpm;
     this.beatsPerWall = cfg.beatsPerWall;
+
+    // Preload real MP3 BGM for Stages 1-8 on demand
+    if (STAGE_BGM_URLS[cfg.stage]) {
+      void this.preloadStageBgm(cfg.stage);
+    }
+    if (this.isPlaying && prevStage !== cfg.stage) {
+      this.syncStageBgmPlayback();
+    }
+  }
+
+  private async preloadStageBgm(stage: number): Promise<void> {
+    const url = STAGE_BGM_URLS[stage];
+    if (!url || !this.ctx || this.bgmBuffers.has(stage) || this.bgmLoadingStage.has(stage)) {
+      return;
+    }
+    this.bgmLoadingStage.add(stage);
+    try {
+      const resp = await fetch(url);
+      const arr = await resp.arrayBuffer();
+      if (this.ctx) {
+        const buf = await this.ctx.decodeAudioData(arr);
+        this.bgmBuffers.set(stage, buf);
+        if (this.isPlaying && this.stage === stage) {
+          this.syncStageBgmPlayback();
+        }
+      }
+    } catch {
+      // Fall back to synthesized BGM if fetch/decode fails
+    } finally {
+      this.bgmLoadingStage.delete(stage);
+    }
+  }
+
+  private stopStageBgmSource(): void {
+    if (this.activeBgmSource) {
+      try {
+        this.activeBgmSource.stop();
+        this.activeBgmSource.disconnect();
+      } catch {
+        // ignore already stopped
+      }
+      this.activeBgmSource = null;
+      this.activeBgmStage = 0;
+    }
+  }
+
+  private syncStageBgmPlayback(): void {
+    if (!this.ctx || !this.bgmFilter || !this.isPlaying) return;
+    const buf = this.bgmBuffers.get(this.stage);
+    if (!buf) {
+      this.stopStageBgmSource();
+      return;
+    }
+    if (this.activeBgmStage === this.stage && this.activeBgmSource) {
+      return;
+    }
+    this.stopStageBgmSource();
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(this.bgmFilter);
+    src.start(this.ctx.currentTime + 0.02);
+    this.activeBgmSource = src;
+    this.activeBgmStage = this.stage;
   }
 
   public setCallbacks(
@@ -223,16 +313,21 @@ export class BeatEngine {
 
   public async startMusic(): Promise<void> {
     const ctx = await this.ensureContext();
+    if (STAGE_BGM_URLS[this.stage]) {
+      void this.preloadStageBgm(this.stage);
+    }
     if (this.isPlaying) return;
     this.isPlaying = true;
     this.currentStep = 0;
     this.nextStepTime = ctx.currentTime + 0.05;
+    this.syncStageBgmPlayback();
     this.timerId = window.setInterval(() => this.scheduler(), LOOKAHEAD_MS);
   }
 
   public stopMusic(): void {
     this.isPlaying = false;
     this.wallActive = false;
+    this.stopStageBgmSource();
     if (this.timerId !== null) {
       clearInterval(this.timerId);
       this.timerId = null;
@@ -305,9 +400,11 @@ export class BeatEngine {
   private scheduleStep(step: number, time: number): void {
     if (!this.ctx || !this.bgmFilter) return;
 
-    // 1. Punchy layered Kick on every beat (0, 4, 8, 12)
+    // Visual kick pulse still fires on every beat even when real MP3 BGM is playing
+    const usingRealMp3 = this.activeBgmStage === this.stage && this.activeBgmSource !== null;
+
     if (step % 4 === 0) {
-      this.triggerKick(time);
+      if (!usingRealMp3) this.triggerKick(time);
       const delayMs = Math.max(0, (time - this.ctx.currentTime) * 1000);
       if (this.onKickCallback) {
         window.setTimeout(() => {
@@ -315,6 +412,9 @@ export class BeatEngine {
         }, delayMs);
       }
     }
+
+    // Skip synthesized BGM notes when real MP3 BGM track is actively playing
+    if (usingRealMp3) return;
 
     // 2. Layered Clap + Snare on beats 2 & 4 (step 4 & 12)
     if (step === 4 || step === 12) {
