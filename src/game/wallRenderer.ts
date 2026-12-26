@@ -16,7 +16,17 @@ export interface Particle {
   maxLife: number;
   rot: number;
   vrot: number;
-  kind?: 'debris' | 'splash';
+  kind?: 'debris' | 'splash' | 'star';
+}
+
+export interface ShockwaveRing {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 export class WallRenderer {
@@ -26,9 +36,12 @@ export class WallRenderer {
   private wallDepthCtx: CanvasRenderingContext2D;
   private collisionCanvas: HTMLCanvasElement;
   private collisionCtx: CanvasRenderingContext2D;
+  private outlineCanvas: HTMLCanvasElement;
+  private outlineCtx: CanvasRenderingContext2D;
   private cachedWallKey = '';
 
   public particles: Particle[] = [];
+  public shockwaves: ShockwaveRing[] = [];
 
   constructor() {
     this.wallCanvas = document.createElement('canvas');
@@ -45,6 +58,94 @@ export class WallRenderer {
     this.collisionCanvas.width = MASK_W;
     this.collisionCanvas.height = MASK_H;
     this.collisionCtx = this.collisionCanvas.getContext('2d')!;
+
+    this.outlineCanvas = document.createElement('canvas');
+    this.outlineCanvas.width = MASK_W;
+    this.outlineCanvas.height = MASK_H;
+    this.outlineCtx = this.outlineCanvas.getContext('2d')!;
+  }
+
+  /**
+   * Renders a real-time glowing contour around the player's MediaPipe segmentation mask.
+   * Color shifts from Neon Cyan (safe) -> Amber (warning) -> Bright Red (danger/hit).
+   */
+  public renderPlayerOutline(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    playerMask: Uint8Array,
+    dangerState: 'safe' | 'warn' | 'danger',
+  ): void {
+    const imgData = this.outlineCtx.createImageData(MASK_W, MASK_H);
+    const data = imgData.data;
+
+    let r = 34;
+    let g = 211;
+    let b = 238; // Cyan #22d3ee
+    if (dangerState === 'warn') {
+      r = 245;
+      g = 158;
+      b = 11; // Amber #f59e0b
+    } else if (dangerState === 'danger') {
+      r = 239;
+      g = 68;
+      b = 68; // Red #ef4444
+    }
+
+    for (let y = 1; y < MASK_H - 1; y++) {
+      const row = y * MASK_W;
+      for (let x = 1; x < MASK_W - 1; x++) {
+        const idx = row + x;
+        if (playerMask[idx] !== 1) continue;
+        // Edge pixel if any 4-neighbor is background
+        if (
+          playerMask[idx - 1] === 0 ||
+          playerMask[idx + 1] === 0 ||
+          playerMask[idx - MASK_W] === 0 ||
+          playerMask[idx + MASK_W] === 0
+        ) {
+          const p = idx * 4;
+          data[p] = r;
+          data[p + 1] = g;
+          data[p + 2] = b;
+          data[p + 3] = 235;
+        }
+      }
+    }
+
+    this.outlineCtx.putImageData(imgData, 0, 0);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.shadowColor = `rgb(${r}, ${g}, ${b})`;
+    ctx.shadowBlur = 12;
+    ctx.drawImage(this.outlineCanvas, 0, 0, canvasW, canvasH);
+    ctx.restore();
+  }
+
+  /**
+   * Subtle studio radial vignette to focus attention on the center runway and player.
+   */
+  public renderStageVignette(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+  ): void {
+    const cx = canvasW * 0.5;
+    const cy = canvasH * 0.5;
+    const grad = ctx.createRadialGradient(
+      cx,
+      cy,
+      canvasW * 0.30,
+      cx,
+      cy,
+      canvasW * 0.72,
+    );
+    grad.addColorStop(0, 'rgba(9, 14, 26, 0)');
+    grad.addColorStop(1, 'rgba(9, 14, 26, 0.52)');
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    ctx.restore();
   }
 
   private getRunwayGeometry(canvasW: number, canvasH: number, isDuo: boolean) {
@@ -442,38 +543,73 @@ export class WallRenderer {
     }
   }
 
+  public spawnShockwave(x: number, y: number, maxRadius: number, color: string): void {
+    this.shockwaves.push({
+      x,
+      y,
+      radius: 24,
+      maxRadius,
+      color,
+      life: 0,
+      maxLife: 28,
+    });
+  }
+
   public spawnParticles(
     x: number,
     y: number,
     count: number,
     colors: string[],
     speed = 5,
-    kind: 'debris' | 'splash' = 'debris',
+    kind: 'debris' | 'splash' | 'star' = 'debris',
   ): void {
     for (let i = 0; i < count; i++) {
       const angle =
         kind === 'splash'
           ? -Math.PI * 0.15 - Math.random() * Math.PI * 0.7
           : Math.random() * Math.PI * 2;
-      const spd = (0.4 + Math.random() * 0.9) * speed;
+      const spd = (0.4 + Math.random() * 0.95) * speed;
       this.particles.push({
         x,
         y,
         vx: Math.cos(angle) * spd,
-        vy: Math.sin(angle) * spd - (kind === 'splash' ? 4 : 1.5),
-        size: kind === 'splash' ? 5 + Math.random() * 8 : 4 + Math.random() * 7,
+        vy: Math.sin(angle) * spd - (kind === 'splash' ? 4 : 2.2),
+        size: kind === 'splash' ? 5 + Math.random() * 8 : 5 + Math.random() * 8,
         color: colors[i % colors.length],
         alpha: 1,
         life: 0,
-        maxLife: 28 + Math.random() * 24,
+        maxLife: 28 + Math.random() * 26,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.25,
+        vrot: (Math.random() - 0.5) * 0.28,
         kind,
       });
     }
   }
 
   public updateAndDrawParticles(ctx: CanvasRenderingContext2D): void {
+    // Draw expanding shockwave rings
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life++;
+      if (sw.life >= sw.maxLife) {
+        this.shockwaves.splice(i, 1);
+        continue;
+      }
+      const p = sw.life / sw.maxLife;
+      const eased = 1 - Math.pow(1 - p, 3);
+      const r = sw.radius + (sw.maxRadius - sw.radius) * eased;
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = Math.max(2, 14 * (1 - p));
+      ctx.shadowColor = sw.color;
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life++;
@@ -483,7 +619,7 @@ export class WallRenderer {
       }
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += p.kind === 'splash' ? 0.32 : 0.22;
+      p.vy += p.kind === 'splash' ? 0.32 : 0.24;
       p.rot += p.vrot;
       p.alpha = 1 - p.life / p.maxLife;
 
@@ -494,6 +630,20 @@ export class WallRenderer {
       if (p.kind === 'splash') {
         ctx.beginPath();
         ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'star') {
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        const s = p.size * 0.85;
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.35, -s * 0.35);
+        ctx.lineTo(s, 0);
+        ctx.lineTo(s * 0.35, s * 0.35);
+        ctx.lineTo(0, s);
+        ctx.lineTo(-s * 0.35, s * 0.35);
+        ctx.lineTo(-s, 0);
+        ctx.lineTo(-s * 0.35, -s * 0.35);
+        ctx.closePath();
         ctx.fill();
       } else {
         ctx.rotate(p.rot);
@@ -514,14 +664,15 @@ export class WallRenderer {
     const cx = canvasW * 0.5;
     const cy = canvasH * 0.52;
 
-    // Smooth ease-out zoom from far (0.28) to near (1.42)
-    const eased = 1 - Math.pow(1 - Math.min(1, digitProgress), 2.2);
-    const zoomScale = 0.28 + eased * 1.14;
+    // Smooth spring-bounce ease-out zoom from far (0.28) to near (1.42)
+    const p = Math.min(1, digitProgress);
+    const eased = p < 0.7 ? (1 - Math.pow(1 - p / 0.7, 2.5)) * 1.08 : 1.08 - ((p - 0.7) / 0.3) * 0.08;
+    const zoomScale = 0.28 + eased * 1.12;
     const alpha = digitProgress > 0.85 ? Math.max(0.15, (1 - digitProgress) / 0.15) : 1.0;
 
     ctx.save();
-    // Clean large (question / 20) header banner
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+    // Clean large (question / 10) header banner
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 3;
     const bannerW = 240;
@@ -532,7 +683,7 @@ export class WallRenderer {
     ctx.stroke();
 
     ctx.fillStyle = '#fde047';
-    ctx.font = '900 36px ui-monospace, SFMono-Regular, monospace';
+    ctx.font = '900 36px "Russo One", "Chakra Petch", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(subStageLabel, cx, canvasH * 0.11 + bannerH / 2);
@@ -544,9 +695,9 @@ export class WallRenderer {
 
     ctx.shadowColor = 'rgba(251, 191, 36, 0.95)';
     ctx.shadowBlur = 32;
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = '#0f172a';
-    ctx.font = '900 170px ui-monospace, SFMono-Regular, monospace';
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = '#090e1a';
+    ctx.font = '900 175px "Russo One", "Chakra Petch", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.strokeText(digitText, 0, 0);

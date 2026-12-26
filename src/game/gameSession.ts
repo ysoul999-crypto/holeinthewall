@@ -337,11 +337,36 @@ export class GameSession {
       this.isDuo,
     );
 
-    // Screen shake transform during MISS freeze
+    // Subtle cinematic stage vignette
+    this.renderer.renderStageVignette(ctx, canvasW, canvasH);
+
+    // Compute real-time player outline danger state
+    let outlineState: 'safe' | 'warn' | 'danger' = 'safe';
+    if (this.phase === 'miss_freeze') {
+      outlineState = 'danger';
+    } else if (this.phase === 'playing' && this.wallSolidMask) {
+      const { scale } = beatEngine.getWallProgress();
+      if (scale >= 0.68) {
+        const previewFit = evaluateWallFit(playerMask, this.wallSolidMask, {
+          thresholdShift: this.stageCfg.thresholdShift,
+          leniencyOffset: this.settings.leniencyOffset,
+          orbShieldBonus: this.nextOrbShieldBonus,
+        });
+        if (previewFit.grade === 'MISS') outlineState = 'danger';
+        else if (previewFit.grade === 'GOOD') outlineState = 'warn';
+      }
+    }
+    this.renderer.renderPlayerOutline(ctx, canvasW, canvasH, playerMask, outlineState);
+
+    // Decaying screen shake transform during MISS freeze
     ctx.save();
     if (nowMs < this.screenShakeUntilMs) {
-      const mag = 12 * ((this.screenShakeUntilMs - nowMs) / 500);
-      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      const t = (this.screenShakeUntilMs - nowMs) / 550;
+      const mag = 16 * t * t;
+      ctx.translate(
+        Math.sin(nowMs * 0.09) * mag + (Math.random() - 0.5) * mag * 0.5,
+        Math.cos(nowMs * 0.11) * mag + (Math.random() - 0.5) * mag * 0.5,
+      );
     }
 
     if (this.phase === 'calibrating' || this.phase === 'stage_break') {
@@ -454,13 +479,24 @@ export class GameSession {
       }
     }
 
-    // Particles & flash overlay
+    // Particles, shockwaves & screen-edge flash overlay
     this.renderer.updateAndDrawParticles(ctx);
 
     if (this.flashColor && nowMs < this.flashUntilMs) {
+      const alpha = 0.42 * ((this.flashUntilMs - nowMs) / 320);
       ctx.save();
-      ctx.globalAlpha = 0.28 * ((this.flashUntilMs - nowMs) / 280);
-      ctx.fillStyle = this.flashColor;
+      const grad = ctx.createRadialGradient(
+        canvasW * 0.5,
+        canvasH * 0.5,
+        canvasW * 0.25,
+        canvasW * 0.5,
+        canvasH * 0.5,
+        canvasW * 0.72,
+      );
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, this.flashColor);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvasW, canvasH);
       ctx.restore();
     }
@@ -748,16 +784,17 @@ export class GameSession {
     this.phase = 'miss_freeze';
     this.missCollisionMask = collisionMask;
     this.missFreezeUntilMs = nowMs + 1200; // 1.2s freeze frame
-    this.screenShakeUntilMs = nowMs + 500;
+    this.screenShakeUntilMs = nowMs + 550;
     this.flashColor = '#ef4444';
-    this.flashUntilMs = nowMs + 280;
-    // Stone shatter particles
+    this.flashUntilMs = nowMs + 340;
+    this.renderer.spawnShockwave(canvasW * 0.5, canvasH * 0.5, canvasW * 0.55, '#ef4444');
+    // Falling pink-wall & stone debris chunks
     this.renderer.spawnParticles(
       canvasW * 0.5,
       canvasH * 0.5,
-      34,
-      ['#94a3b8', '#64748b', '#ef4444', '#cbd5e1'],
-      9,
+      38,
+      ['#f472b6', '#e15b86', '#94a3b8', '#ef4444', '#fbcfe8'],
+      10,
       'debris',
     );
     // Pool water splash particles!
@@ -779,21 +816,25 @@ export class GameSession {
   ): void {
     if (grade === 'PERFECT') {
       this.flashColor = '#fbbf24';
-      this.flashUntilMs = nowMs + 220;
+      this.flashUntilMs = nowMs + 320;
+      this.renderer.spawnShockwave(canvasW * 0.5, canvasH * 0.5, canvasW * 0.65, '#fde047');
       this.renderer.spawnParticles(
         canvasW * 0.5,
-        canvasH * 0.45,
-        30,
-        ['#fbbf24', '#fef08a', '#ffffff'],
-        8,
+        canvasH * 0.48,
+        32,
+        ['#fde047', '#fbbf24', '#fef08a', '#ffffff'],
+        9.5,
+        'star',
       );
     } else if (grade === 'GREAT') {
+      this.renderer.spawnShockwave(canvasW * 0.5, canvasH * 0.5, canvasW * 0.48, '#4ade80');
       this.renderer.spawnParticles(
         canvasW * 0.5,
-        canvasH * 0.45,
-        18,
+        canvasH * 0.48,
+        20,
         ['#4ade80', '#bbf7d0', '#ffffff'],
-        6,
+        7,
+        'star',
       );
     }
   }
