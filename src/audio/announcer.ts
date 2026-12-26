@@ -1,6 +1,12 @@
 import { beatEngine } from './beatEngine';
 
-export type AnnouncerCategory = 'approaching' | 'perfect' | 'miss' | 'combo' | (string & {});
+export type AnnouncerCategory =
+  | 'approaching'
+  | 'perfect'
+  | 'miss'
+  | 'combo'
+  | 'audience'
+  | (string & {});
 
 export interface VoiceLineDef {
   id: string;
@@ -42,6 +48,18 @@ export const VOICE_CATALOG: VoiceLineDef[] = [
   { id: 'combo_01', category: 'combo', text: 'Excellent！' },
   { id: 'combo_02', category: 'combo', text: '太棒了！！' },
   { id: 'combo_03', category: 'combo', text: 'Fantastic！！' },
+
+  { id: 'aud_01', category: 'audience', text: '堅持下去！你一定能做到！' },
+  { id: 'aud_02', category: 'audience', text: '堅持下去！' },
+  { id: 'aud_03', category: 'audience', text: '上啊！上啊！上啊！！' },
+  { id: 'aud_04', category: 'audience', text: '太棒了！繼續加油！' },
+  { id: 'aud_05', category: 'audience', text: '很好就是這樣！' },
+  { id: 'aud_06', category: 'audience', text: '！？' },
+  { id: 'aud_07', category: 'audience', text: '！？' },
+  { id: 'aud_08', category: 'audience', text: '加油！' },
+  { id: 'aud_09', category: 'audience', text: '調整姿勢啊！' },
+  { id: 'aud_10', category: 'audience', text: 'FIGHT!' },
+  { id: 'aud_11', category: 'audience', text: '你可以的！絕對沒問題！' },
 ];
 
 const GLOBAL_COOLDOWN_MS = 2200;
@@ -115,9 +133,17 @@ export class HostAnnouncer {
    * - Max 1 queued utterance (newest replaces older queued line)
    * - Smooth BGM ducking (68%) while speaking
    */
-  public trigger(category: AnnouncerCategory, options: { priority?: boolean } = {}): void {
+  public trigger(
+    category: AnnouncerCategory,
+    options: { priority?: boolean; allowedIds?: string[] } = {},
+  ): void {
     if (beatEngine.isSfxMuted()) return;
-    const pool = VOICE_CATALOG.filter((l) => l.category === category && VOICE_URL_BY_ID.has(l.id));
+    let pool = VOICE_CATALOG.filter((l) => l.category === category && VOICE_URL_BY_ID.has(l.id));
+    if (options.allowedIds && options.allowedIds.length > 0) {
+      const idSet = new Set(options.allowedIds);
+      const filtered = pool.filter((l) => idSet.has(l.id));
+      if (filtered.length > 0) pool = filtered;
+    }
     if (pool.length === 0) return;
 
     const lastId = this.lastPlayedIdByCategory.get(category);

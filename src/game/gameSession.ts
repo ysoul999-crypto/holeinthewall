@@ -151,6 +151,7 @@ export class GameSession {
   private nextOrbShieldBonus = 0;
 
   private wallSolidMask: Uint8Array | null = null;
+  private audienceTriggeredThisWall = false;
   private missCollisionMask: Uint8Array | null = null;
   private missFreezeUntilMs = 0;
   private kickPulse = 1.0;
@@ -250,6 +251,7 @@ export class GameSession {
 
     this.phase = 'playing';
     this.missCollisionMask = null;
+    this.audienceTriggeredThisWall = false;
     this.nextOrbShieldBonus = 0;
     this.renderer.prepareWallTexture(q, this.stageCfg, q.mirrored);
     this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage === 1 ? 2.5 : 1.5);
@@ -364,6 +366,22 @@ export class GameSession {
       outlineState = 'danger';
     } else if (this.phase === 'playing' && this.wallSolidMask) {
       const { scale } = beatEngine.getWallProgress();
+
+      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.50..0.66)
+      if (!this.audienceTriggeredThisWall && scale >= 0.50 && scale <= 0.68 && this.wallSolidMask) {
+        this.audienceTriggeredThisWall = true;
+        if (Math.random() < 0.50) {
+          const liveFit = evaluateWallFit(playerMask, this.wallSolidMask, {
+            thresholdShift: this.stageCfg.thresholdShift,
+            leniencyOffset: this.settings.leniencyOffset,
+          });
+          const urgentIds = ['aud_06', 'aud_07', 'aud_09'];
+          const cheerIds = ['aud_01', 'aud_02', 'aud_03', 'aud_04', 'aud_05', 'aud_08', 'aud_10', 'aud_11'];
+          hostAnnouncer.trigger('audience', {
+            allowedIds: liveFit.grade === 'MISS' ? urgentIds : cheerIds,
+          });
+        }
+      }
       if (scale >= 0.68) {
         const previewFit = evaluateWallFit(playerMask, this.wallSolidMask, {
           thresholdShift: this.stageCfg.thresholdShift,
@@ -466,6 +484,22 @@ export class GameSession {
 
       const { scale } = beatEngine.getWallProgress();
 
+      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.50..0.66)
+      if (!this.audienceTriggeredThisWall && scale >= 0.50 && scale <= 0.68 && this.wallSolidMask) {
+        this.audienceTriggeredThisWall = true;
+        if (Math.random() < 0.50) {
+          const liveFit = evaluateWallFit(playerMask, this.wallSolidMask, {
+            thresholdShift: this.stageCfg.thresholdShift,
+            leniencyOffset: this.settings.leniencyOffset,
+          });
+          const urgentIds = ['aud_06', 'aud_07', 'aud_09'];
+          const cheerIds = ['aud_01', 'aud_02', 'aud_03', 'aud_04', 'aud_05', 'aud_08', 'aud_10', 'aud_11'];
+          hostAnnouncer.trigger('audience', {
+            allowedIds: liveFit.grade === 'MISS' ? urgentIds : cheerIds,
+          });
+        }
+      }
+
       // Check Orb hits while scale in [0.25, 0.80]
       if (scale >= 0.25 && scale <= 0.82 && this.orbs.length > 0) {
         const hits = checkOrbHits(playerMask, this.orbs, scale, nowMs);
@@ -541,6 +575,22 @@ export class GameSession {
       const nextQ = this.deck[this.questionIdx + 1] ?? null;
       const shortPreviewSab = this.activeSabotages.some((s) => s.type === 'short_preview');
       const { scale } = beatEngine.getWallProgress();
+
+      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.50..0.66)
+      if (!this.audienceTriggeredThisWall && scale >= 0.50 && scale <= 0.68 && this.wallSolidMask) {
+        this.audienceTriggeredThisWall = true;
+        if (Math.random() < 0.50) {
+          const liveFit = evaluateWallFit(playerMask, this.wallSolidMask, {
+            thresholdShift: this.stageCfg.thresholdShift,
+            leniencyOffset: this.settings.leniencyOffset,
+          });
+          const urgentIds = ['aud_06', 'aud_07', 'aud_09'];
+          const cheerIds = ['aud_01', 'aud_02', 'aud_03', 'aud_04', 'aud_05', 'aud_08', 'aud_10', 'aud_11'];
+          hostAnnouncer.trigger('audience', {
+            allowedIds: liveFit.grade === 'MISS' ? urgentIds : cheerIds,
+          });
+        }
+      }
       const hidePreview = shortPreviewSab && scale < 0.65;
       this.renderer.renderNextPreview(
         nextCanvas,
