@@ -66,6 +66,11 @@ export const VOICE_CATALOG: VoiceLineDef[] = [
   { id: 'aud_09', category: 'audience', text: '調整姿勢啊！' },
   { id: 'aud_10', category: 'audience', text: 'FIGHT!' },
   { id: 'aud_11', category: 'audience', text: '你可以的！絕對沒問題！' },
+  { id: 'aud_12', category: 'audience', text: '喔喔！衝啊！！' },
+  { id: 'aud_13', category: 'audience', text: '不妙啦！牆壁衝過來啦！！' },
+  { id: 'aud_14', category: 'audience', text: '好！就這樣直接穿過去！！' },
+  { id: 'aud_15', category: 'audience', text: '撐住啊！就差一點了！！' },
+  { id: 'aud_16', category: 'audience', text: '太讚啦！真的超強的！！' },
 
   { id: 'safe_01', category: 'safe', text: '好險！驚險擦邊過關！！' },
   { id: 'safe_02', category: 'safe', text: '喔喔！？勉強鑽過去啦！' },

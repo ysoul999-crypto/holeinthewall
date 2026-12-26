@@ -393,8 +393,21 @@ export class GameSession {
             thresholdShift: this.stageCfg.thresholdShift,
             leniencyOffset: this.settings.leniencyOffset,
           });
-          const urgentIds = ['aud_06', 'aud_07', 'aud_09'];
-          const cheerIds = ['aud_01', 'aud_02', 'aud_03', 'aud_04', 'aud_05', 'aud_08', 'aud_10', 'aud_11'];
+          const urgentIds = ['aud_06', 'aud_07', 'aud_09', 'aud_13'];
+          const cheerIds = [
+            'aud_01',
+            'aud_02',
+            'aud_03',
+            'aud_04',
+            'aud_05',
+            'aud_08',
+            'aud_10',
+            'aud_11',
+            'aud_12',
+            'aud_14',
+            'aud_15',
+            'aud_16',
+          ];
           hostAnnouncer.trigger('audience', {
             allowedIds: liveFit.grade === 'MISS' ? urgentIds : cheerIds,
           });
@@ -510,8 +523,21 @@ export class GameSession {
             thresholdShift: this.stageCfg.thresholdShift,
             leniencyOffset: this.settings.leniencyOffset,
           });
-          const urgentIds = ['aud_06', 'aud_07', 'aud_09'];
-          const cheerIds = ['aud_01', 'aud_02', 'aud_03', 'aud_04', 'aud_05', 'aud_08', 'aud_10', 'aud_11'];
+          const urgentIds = ['aud_06', 'aud_07', 'aud_09', 'aud_13'];
+          const cheerIds = [
+            'aud_01',
+            'aud_02',
+            'aud_03',
+            'aud_04',
+            'aud_05',
+            'aud_08',
+            'aud_10',
+            'aud_11',
+            'aud_12',
+            'aud_14',
+            'aud_15',
+            'aud_16',
+          ];
           hostAnnouncer.trigger('audience', {
             allowedIds: liveFit.grade === 'MISS' ? urgentIds : cheerIds,
           });
@@ -602,8 +628,21 @@ export class GameSession {
             thresholdShift: this.stageCfg.thresholdShift,
             leniencyOffset: this.settings.leniencyOffset,
           });
-          const urgentIds = ['aud_06', 'aud_07', 'aud_09'];
-          const cheerIds = ['aud_01', 'aud_02', 'aud_03', 'aud_04', 'aud_05', 'aud_08', 'aud_10', 'aud_11'];
+          const urgentIds = ['aud_06', 'aud_07', 'aud_09', 'aud_13'];
+          const cheerIds = [
+            'aud_01',
+            'aud_02',
+            'aud_03',
+            'aud_04',
+            'aud_05',
+            'aud_08',
+            'aud_10',
+            'aud_11',
+            'aud_12',
+            'aud_14',
+            'aud_15',
+            'aud_16',
+          ];
           hostAnnouncer.trigger('audience', {
             allowedIds: liveFit.grade === 'MISS' ? urgentIds : cheerIds,
           });
