@@ -408,6 +408,11 @@ function renderHud(snap: HudSnapshot): void {
 
   // Center warnings & sabotage alerts (do NOT persistently show Stage/Sub-stage badge)
   const centerItems: string[] = [];
+  if (snap.hostSubtitle) {
+    centerItems.push(
+      `<div class="hud-box" style="border-color:var(--gold);background:rgba(15,23,42,0.92);font-size:15px;font-weight:900;color:#fde047;">🎙️ ${snap.hostSubtitle}</div>`,
+    );
+  }
   if (snap.duoWarning) {
     centerItems.push(`<div class="warning-pill">⚠️ ${snap.duoWarning}</div>`);
   }

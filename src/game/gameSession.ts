@@ -20,6 +20,7 @@ import {
 } from '../levels';
 import { mirrorShapes, placeShapesInZone } from '../levels/poseBuilder';
 import { beatEngine } from '../audio/beatEngine';
+import { hostAnnouncer } from '../audio/announcer';
 import { MASK_W, visionSegmenter } from '../vision/segmenter';
 import {
   checkCalibrationReady,
@@ -68,6 +69,7 @@ export interface HudSnapshot {
   duoWarning: string | null;
   countdownText: string;
   orbBanner: string | null;
+  hostSubtitle: string | null;
 }
 
 function createInitialStats(): PlayerRoundStats {
@@ -178,6 +180,8 @@ export class GameSession {
     }
 
     this.loadDeckForStage(this.currentStage);
+    hostAnnouncer.reset();
+    hostAnnouncer.preloadAll();
     beatEngine.setStageConfig(this.stageCfg);
     beatEngine.setCallbacks(() => {
       this.kickPulse = 1.045;
@@ -247,6 +251,11 @@ export class GameSession {
 
     beatEngine.startWallCycle(this.stageCfg.beatsPerWall, speedMult);
     this.spawnOrbsForWall();
+
+    // Host announcer: guaranteed on Q1, low-probability hype on subsequent approaching walls
+    if (this.questionIdx === 0 || Math.random() < 0.30) {
+      hostAnnouncer.trigger('approaching');
+    }
   }
 
   private getActiveQuestionWithSabotage(): StageQuestion | null {
@@ -705,12 +714,20 @@ export class GameSession {
       );
 
       if (anyMiss) {
+        hostAnnouncer.trigger('miss', { priority: true });
         const merged = new Uint8Array(MASK_W * 144);
         for (let i = 0; i < merged.length; i++) {
           merged[i] = resP1.collisionMask[i] | resP2.collisionMask[i];
         }
         this.enterMissFreeze(merged, canvasW, canvasH, nowMs);
       } else {
+        if (resP1.grade === 'PERFECT' || resP2.grade === 'PERFECT') {
+          if (bestCombo >= 5 && (bestCombo % 5 === 0 || Math.random() < 0.65)) {
+            hostAnnouncer.trigger('combo', { priority: true });
+          } else {
+            hostAnnouncer.trigger('perfect');
+          }
+        }
         this.triggerSuccessFX(resP1.grade, canvasW, canvasH, nowMs);
         this.advanceAfterWall();
       }
@@ -735,8 +752,16 @@ export class GameSession {
     beatEngine.playJudgmentSfx(res.grade, this.p1.combo);
 
     if (res.grade === 'MISS') {
+      hostAnnouncer.trigger('miss', { priority: true });
       this.enterMissFreeze(res.collisionMask, canvasW, canvasH, nowMs);
     } else {
+      if (res.grade === 'PERFECT') {
+        if (this.p1.combo >= 5 && (this.p1.combo % 5 === 0 || Math.random() < 0.65)) {
+          hostAnnouncer.trigger('combo', { priority: true });
+        } else {
+          hostAnnouncer.trigger('perfect');
+        }
+      }
       this.triggerSuccessFX(res.grade, canvasW, canvasH, nowMs);
       this.advanceAfterWall();
     }
@@ -944,10 +969,12 @@ export class GameSession {
       duoWarning: this.duoWarning,
       countdownText: this.phase === 'wall_countdown' ? String(3 - step) : '',
       orbBanner: this.orbBanner && nowMs < this.orbBanner.untilMs ? this.orbBanner.text : null,
+      hostSubtitle: hostAnnouncer.getSubtitle(nowMs),
     });
   }
 
   public dispose(): void {
+    hostAnnouncer.reset();
     beatEngine.stopWallCycle();
     beatEngine.stopMusic();
   }

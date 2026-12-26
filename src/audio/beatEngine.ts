@@ -39,6 +39,7 @@ export class BeatEngine {
   private ctx: AudioContext | null = null;
   private masterComp: DynamicsCompressorNode | null = null;
   private bgmGain: GainNode | null = null;
+  private bgmDuckGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private bgmFilter: BiquadFilterNode | null = null;
   private delayNode: DelayNode | null = null;
@@ -101,6 +102,8 @@ export class BeatEngine {
       this.bgmFilter.Q.value = 1.2;
 
       this.bgmGain = this.ctx.createGain();
+      this.bgmDuckGain = this.ctx.createGain();
+      this.bgmDuckGain.gain.value = 1.0;
       this.sfxGain = this.ctx.createGain();
 
       // Subtle stereo-style echo delay for lead & arcade SFX
@@ -118,7 +121,8 @@ export class BeatEngine {
       delayFilter.connect(this.bgmGain);
 
       this.bgmFilter.connect(this.bgmGain);
-      this.bgmGain.connect(this.masterComp);
+      this.bgmGain.connect(this.bgmDuckGain);
+      this.bgmDuckGain.connect(this.masterComp);
       this.sfxGain.connect(this.masterComp);
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
@@ -201,6 +205,44 @@ export class BeatEngine {
     }
     window.setTimeout(() => onEnded?.(), durationMs);
     return durationMs;
+  }
+
+  public setBgmDucking(ducked: boolean): void {
+    if (!this.ctx || !this.bgmDuckGain) return;
+    const now = this.ctx.currentTime;
+    const target = ducked ? 0.68 : 1.0;
+    this.bgmDuckGain.gain.setTargetAtTime(target, now, ducked ? 0.06 : 0.16);
+  }
+
+  public isSfxMuted(): boolean {
+    return this.sfxMuted;
+  }
+
+  public async decodeAudioUrl(url: string): Promise<AudioBuffer | null> {
+    if (!this.ctx) return null;
+    try {
+      const resp = await fetch(url);
+      const arr = await resp.arrayBuffer();
+      return await this.ctx.decodeAudioData(arr);
+    } catch {
+      return null;
+    }
+  }
+
+  public playVoiceBuffer(buffer: AudioBuffer, onEnded?: () => void): boolean {
+    if (this.sfxMuted || !this.ctx || !this.sfxGain) return false;
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 1.2;
+    src.connect(gain);
+    gain.connect(this.sfxGain);
+    src.onended = () => onEnded?.();
+    src.start(this.ctx.currentTime);
+    return true;
   }
 
   public getCurrentTime(): number {
