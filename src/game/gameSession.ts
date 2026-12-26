@@ -114,9 +114,9 @@ const SABOTAGE_LABELS: Record<SabotageType, string> = {
 };
 
 const STAGE_NEXT_TARGET: StartButtonTarget = {
-  nx: 0.5,
-  ny: 0.24,
-  nr: 0.11,
+  nx: 0.84,
+  ny: 0.34,
+  nr: 0.095,
   label: '下一關',
 };
 
@@ -411,11 +411,11 @@ export class GameSession {
       const touched = isStartButtonTouched(playerMask, STAGE_NEXT_TARGET);
       if (touched) {
         this.calibHoldMs += dtMs;
-        if (this.calibHoldMs >= 2000) {
+        if (this.calibHoldMs >= 3000) {
           this.beginCountdown();
         }
       } else {
-        this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 0.4);
+        this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 0.6);
       }
       this.renderer.renderStageBreakCircle(
         ctx,
@@ -424,7 +424,7 @@ export class GameSession {
         this.stageCfg.stage,
         STAGE_NEXT_TARGET,
         touched,
-        this.calibHoldMs / 2000,
+        this.calibHoldMs / 3000,
       );
     } else if (this.phase === 'wall_countdown') {
       this.countdownTimer += dtMs;

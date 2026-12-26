@@ -446,7 +446,7 @@ function renderHud(snap: HudSnapshot): void {
         <div class="hud-box" style="padding:14px 24px;border-color:var(--gold);background:rgba(15,23,42,0.9);">
           <div style="font-size:20px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
           <div style="font-size:28px;font-weight:900;color:var(--gold);margin-top:4px;">即將進入 ${snap.stageCfg.title}</div>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">將手碰觸上方圓框保持 2 秒即可進入下一關</div>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">將手伸向右側圓框保持碰觸 3 秒即可進入下一關</div>
         </div>
       `;
     } else if (snap.phase === 'wall_countdown') {

@@ -749,7 +749,7 @@ export class WallRenderer {
     ctx.font = `900 ${Math.round(br * 0.34)}px "Russo One", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(isHit ? `進入 S${stageNum}!` : `碰觸 2 秒`, bx, by - 8);
+    ctx.fillText(isHit ? `進入 S${stageNum}!` : `碰觸 3 秒`, bx, by - 8);
     ctx.font = `800 ${Math.round(br * 0.24)}px system-ui, sans-serif`;
     ctx.fillText(`下一關 Stage ${stageNum}`, bx, by + 16);
     ctx.restore();
