@@ -21,10 +21,19 @@
         <button id="btn-open-settings" class="icon-btn" title="設定與排行榜">⚙️</button>
       </div>
 
+      <!-- SPLASH / LOGO SCREEN -->
+      <div
+        id="splash-screen"
+        class="splash-screen"
+        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.08) 0%, rgba(9, 14, 26, 0.12) 70%, rgba(9, 14, 26, 0.78) 100%), url('./logo-splash.jpg'); background-size: cover; background-position: center;"
+      >
+        <button id="btn-press-start" class="btn-primary press-start-btn">▶ PRESS START・點擊進入</button>
+      </div>
+
       <!-- HOME SCREEN (Clean: Solo / Duo + Latest Record only) -->
       <div
         id="home-screen"
-        class="screen home-screen"
+        class="screen home-screen hidden"
         style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.42) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
       >
         <div class="hero-header">
@@ -120,7 +129,7 @@
       <!-- SETTINGS MODAL -->
       <div id="settings-modal" class="modal-backdrop hidden"></div>
     </div>
-  `,Hc(),Ss(),Bt()}function Ss(){M.setVolumes(x.bgmVolume,x.sfxVolume,x.bgmMuted,x.sfxMuted)}function pn(){try{!document.fullscreenElement&&document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch{}}function Hc(){document.getElementById("btn-open-settings").addEventListener("click",()=>{Jc(),document.getElementById("settings-modal").classList.remove("hidden")}),document.getElementById("tab-solo").addEventListener("click",()=>{Cs="solo",nt==="versus"&&(nt="challenge"),document.getElementById("home-screen").classList.add("hidden"),document.getElementById("setup-screen").classList.remove("hidden"),Bt()}),document.getElementById("tab-duo").addEventListener("click",()=>{Cs="duo",document.getElementById("home-screen").classList.add("hidden"),document.getElementById("setup-screen").classList.remove("hidden"),Bt()}),document.getElementById("btn-back-home").addEventListener("click",()=>{document.getElementById("setup-screen").classList.add("hidden"),document.getElementById("home-screen").classList.remove("hidden"),oi()}),document.getElementById("btn-start-game").addEventListener("click",()=>{pn(),li(!1)}),document.getElementById("btn-demo-start").addEventListener("click",()=>{pn(),li(!0)}),document.getElementById("btn-skip-calib").addEventListener("click",()=>{qe?.skipCalibration()}),document.getElementById("btn-quit-game").addEventListener("click",()=>{yn(),document.body.classList.remove("is-playing"),document.getElementById("game-screen").classList.add("hidden"),document.getElementById("setup-screen").classList.add("hidden"),document.getElementById("home-screen").classList.remove("hidden"),oi()})}function oi(){const e=document.getElementById("home-latest-record");if(!e)return;const s=$s().latestRecord;e.innerHTML=`
+  `,Hc(),Ss(),Bt()}function Ss(){M.setVolumes(x.bgmVolume,x.sfxVolume,x.bgmMuted,x.sfxMuted)}function pn(){try{!document.fullscreenElement&&document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch{}}function Hc(){const e=()=>{M.ensureContext().then(()=>{M.playStartCountdownBeep(!0)}),document.getElementById("splash-screen").classList.add("hidden"),document.getElementById("home-screen").classList.remove("hidden")};document.getElementById("splash-screen").addEventListener("click",e),document.getElementById("btn-open-settings").addEventListener("click",()=>{Jc(),document.getElementById("settings-modal").classList.remove("hidden")}),document.getElementById("tab-solo").addEventListener("click",()=>{Cs="solo",nt==="versus"&&(nt="challenge"),document.getElementById("home-screen").classList.add("hidden"),document.getElementById("setup-screen").classList.remove("hidden"),Bt()}),document.getElementById("tab-duo").addEventListener("click",()=>{Cs="duo",document.getElementById("home-screen").classList.add("hidden"),document.getElementById("setup-screen").classList.remove("hidden"),Bt()}),document.getElementById("btn-back-home").addEventListener("click",()=>{document.getElementById("setup-screen").classList.add("hidden"),document.getElementById("home-screen").classList.remove("hidden"),oi()}),document.getElementById("btn-start-game").addEventListener("click",()=>{pn(),li(!1)}),document.getElementById("btn-demo-start").addEventListener("click",()=>{pn(),li(!0)}),document.getElementById("btn-skip-calib").addEventListener("click",()=>{qe?.skipCalibration()}),document.getElementById("btn-quit-game").addEventListener("click",()=>{yn(),document.body.classList.remove("is-playing"),document.getElementById("game-screen").classList.add("hidden"),document.getElementById("setup-screen").classList.add("hidden"),document.getElementById("home-screen").classList.remove("hidden"),oi()})}function oi(){const e=document.getElementById("home-latest-record");if(!e)return;const s=$s().latestRecord;e.innerHTML=`
     <div class="home-top3-header">
       <span>🔥 最新打破紀錄</span>
       <button id="btn-home-lb" class="icon-btn" style="padding:4px 12px;font-size:12px;">🏆 完整排行榜</button>

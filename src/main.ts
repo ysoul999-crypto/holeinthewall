@@ -57,10 +57,19 @@ function buildShell(): void {
         <button id="btn-open-settings" class="icon-btn" title="設定與排行榜">⚙️</button>
       </div>
 
+      <!-- SPLASH / LOGO SCREEN -->
+      <div
+        id="splash-screen"
+        class="splash-screen"
+        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.08) 0%, rgba(9, 14, 26, 0.12) 70%, rgba(9, 14, 26, 0.78) 100%), url('./logo-splash.jpg'); background-size: cover; background-position: center;"
+      >
+        <button id="btn-press-start" class="btn-primary press-start-btn">▶ PRESS START・點擊進入</button>
+      </div>
+
       <!-- HOME SCREEN (Clean: Solo / Duo + Latest Record only) -->
       <div
         id="home-screen"
-        class="screen home-screen"
+        class="screen home-screen hidden"
         style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.42) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
       >
         <div class="hero-header">
@@ -185,6 +194,15 @@ function requestBrowserFullscreen(): void {
 }
 
 function bindGlobalEvents(): void {
+  const enterLobby = () => {
+    void beatEngine.ensureContext().then(() => {
+      beatEngine.playStartCountdownBeep(true);
+    });
+    document.getElementById('splash-screen')!.classList.add('hidden');
+    document.getElementById('home-screen')!.classList.remove('hidden');
+  };
+  document.getElementById('splash-screen')!.addEventListener('click', enterLobby);
+
   document.getElementById('btn-open-settings')!.addEventListener('click', () => {
     renderSettingsModal();
     document.getElementById('settings-modal')!.classList.remove('hidden');
