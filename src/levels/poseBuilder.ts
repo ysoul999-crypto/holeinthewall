@@ -155,6 +155,19 @@ export function buildHumanoid(spec: HumanoidSpec): HoleShape[] {
     },
   );
 
+  // Lower crotch height (~14% lower) when both legs are standing/squatting downward so kids don't hit the inner-thigh spike
+  if (llFy > 0.10 && rlFy > 0.10) {
+    const lowerCrotchY = Math.min(0.84, hipY + 0.14 * s);
+    shapes.push({
+      type: 'capsule',
+      x1: cx,
+      y1: hipY,
+      x2: cx,
+      y2: lowerCrotchY,
+      r: torsoW * 0.85,
+    });
+  }
+
   if (spec.extras) {
     shapes.push(...spec.extras);
   }
