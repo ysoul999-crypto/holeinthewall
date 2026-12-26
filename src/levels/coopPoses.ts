@@ -8,25 +8,21 @@ import { buildHumanoid } from './poseBuilder';
 export const COOP_POSES: CoopPoseDef[] = [
   {
     id: 'coop_01',
-    name: '雙人擊掌框',
-    funnyTag: '兩人面對面伸手在正中央擊掌！',
+    name: '雙人面對面鞠躬（經典腦壁）',
+    funnyTag: '面對面往前傾、雙手往後擺像火影一樣！',
     minStage: 1,
     chiselSeed: 901,
     shapes: [
-      ...buildHumanoid({
-        cx: 0.30,
-        scale: 0.88,
-        leanDeg: 8,
-        leftArm: [-0.07, 0.06, -0.10, 0.13],
-        rightArm: [0.09, -0.04, 0.18, -0.11],
-      }),
-      ...buildHumanoid({
-        cx: 0.70,
-        scale: 0.88,
-        leanDeg: -8,
-        leftArm: [-0.09, -0.04, -0.18, -0.11],
-        rightArm: [0.07, 0.06, 0.10, 0.13],
-      }),
+      // P1 left: grounded legs + leaning right toward center + arm swept back left
+      { type: 'capsule', x1: 0.34, y1: 1.02, x2: 0.34, y2: 0.58, r: 0.075 },
+      { type: 'capsule', x1: 0.34, y1: 0.58, x2: 0.41, y2: 0.34, r: 0.082 },
+      { type: 'capsule', x1: 0.38, y1: 0.36, x2: 0.24, y2: 0.44, r: 0.05 },
+      { type: 'circle', cx: 0.43, cy: 0.26, r: 0.076 },
+      // P2 right: grounded legs + leaning left toward center + arm swept back right
+      { type: 'capsule', x1: 0.66, y1: 1.02, x2: 0.66, y2: 0.58, r: 0.075 },
+      { type: 'capsule', x1: 0.66, y1: 0.58, x2: 0.59, y2: 0.34, r: 0.082 },
+      { type: 'capsule', x1: 0.62, y1: 0.36, x2: 0.76, y2: 0.44, r: 0.05 },
+      { type: 'circle', cx: 0.57, cy: 0.26, r: 0.076 },
     ],
   },
   {

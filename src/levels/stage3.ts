@@ -276,18 +276,13 @@ export const STAGE_3_POSES: PoseDef[] = [
   },
   {
     id: 's3_20',
-    name: 'S型名模擺拍',
-    funnyTag: '歪頭扭腰時尚雜誌封面！',
+    name: '反向90度彎腰L門洞',
+    funnyTag: '這次往左彎腰 90 度穿過倒L型通道！',
     stage: 3,
     chiselSeed: 320,
-    shapes: buildHumanoid({
-      cx: 0.52,
-      leanDeg: -14,
-      headOffset: [0.03, 0.0],
-      leftArm: [-0.09, 0.05, -0.03, 0.13],
-      rightArm: [0.07, -0.06, 0.02, -0.15],
-      leftLeg: [-0.05, 0.16, -0.02, 0.34],
-      rightLeg: [0.03, 0.16, 0.06, 0.34],
-    }),
+    shapes: [
+      { type: 'rect', x: 0.47, y: 0.44, w: 0.19, h: 0.58, rx: 0.02 },
+      { type: 'rect', x: 0.28, y: 0.40, w: 0.38, h: 0.26, rx: 0.03 },
+    ],
   },
 ];

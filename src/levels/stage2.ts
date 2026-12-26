@@ -246,30 +246,32 @@ export const STAGE_2_POSES: PoseDef[] = [
   },
   {
     id: 's2_19',
-    name: '茶壺歪一邊',
-    funnyTag: '左手叉腰右手當壺嘴！',
+    name: '經典側面45度鞠躬',
+    funnyTag: '日綜經典題！直立雙腳＋上半身斜傾 45 度！',
     stage: 2,
     chiselSeed: 219,
-    roughness: 1.2,
-    shapes: buildHumanoid({
-      leanDeg: 10,
-      leftArm: [-0.09, 0.05, -0.02, 0.13],
-      rightArm: [0.09, 0.02, 0.17, -0.03],
-    }),
+    roughness: 1.0,
+    shapes: [
+      // Grounded vertical legs block
+      { type: 'capsule', x1: 0.46, y1: 1.02, x2: 0.46, y2: 0.56, r: 0.088 },
+      // 45-degree angled torso
+      { type: 'capsule', x1: 0.46, y1: 0.56, x2: 0.58, y2: 0.30, r: 0.095 },
+      // Head
+      { type: 'circle', cx: 0.61, cy: 0.22, r: 0.085 },
+    ],
   },
   {
     id: 's2_20',
-    name: '木乃伊前進',
-    funnyTag: '雙手平舉往前殭屍跳！',
+    name: '90度彎腰L型門洞',
+    funnyTag: '日綜經典L型通道！彎腰90度穿過門洞！',
     stage: 2,
     chiselSeed: 220,
-    roughness: 1.2,
-    shapes: buildHumanoid({
-      hipY: 0.62,
-      leftArm: [-0.04, 0.04, -0.10, 0.04],
-      rightArm: [0.04, 0.04, 0.10, 0.04],
-      leftLeg: [-0.03, 0.14, -0.04, 0.30],
-      rightLeg: [0.03, 0.14, 0.04, 0.30],
-    }),
+    roughness: 1.0,
+    shapes: [
+      // Vertical leg corridor on left
+      { type: 'rect', x: 0.34, y: 0.44, w: 0.19, h: 0.58, rx: 0.02 },
+      // Horizontal 90-deg upper-body tunnel to the right
+      { type: 'rect', x: 0.34, y: 0.40, w: 0.38, h: 0.26, rx: 0.03 },
+    ],
   },
 ];
