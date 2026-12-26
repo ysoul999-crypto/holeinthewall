@@ -365,15 +365,8 @@ function renderHud(snap: HudSnapshot): void {
   const judgeEl = document.getElementById('judgment-center')!;
   const skipBtn = document.getElementById('btn-skip-calib')!;
 
-  skipBtn.classList.toggle(
-    'hidden',
-    snap.phase !== 'calibrating' && snap.phase !== 'stage_break',
-  );
-  if (snap.phase === 'stage_break') {
-    skipBtn.textContent = `▶ 準備好了！開始 Stage ${snap.stageCfg.stage}`;
-  } else {
-    skipBtn.textContent = '⏭ 略過站位';
-  }
+  skipBtn.classList.toggle('hidden', snap.phase !== 'calibrating');
+  skipBtn.textContent = '⏭ 略過站位';
 
   if (snap.phase === 'calibrating' || snap.phase === 'stage_break') {
     leftEl.classList.add('hidden');
@@ -453,7 +446,7 @@ function renderHud(snap: HudSnapshot): void {
         <div class="hud-box" style="padding:14px 24px;border-color:var(--gold);background:rgba(15,23,42,0.9);">
           <div style="font-size:20px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
           <div style="font-size:28px;font-weight:900;color:var(--gold);margin-top:4px;">即將進入 ${snap.stageCfg.title}</div>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">準備好後請雙手觸碰高處開始鍵 2 秒，或點擊右下「準備好了」</div>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">將手碰觸上方圓框保持 2 秒即可進入下一關</div>
         </div>
       `;
     } else if (snap.phase === 'wall_countdown') {

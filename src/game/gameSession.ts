@@ -23,10 +23,12 @@ import { beatEngine } from '../audio/beatEngine';
 import { hostAnnouncer } from '../audio/announcer';
 import { MASK_W, visionSegmenter } from '../vision/segmenter';
 import {
+  StartButtonTarget,
   checkCalibrationReady,
   checkDuoSafeguard,
   checkOrbHits,
   evaluateWallFit,
+  isStartButtonTouched,
   rasterizeWallMask,
 } from './collision';
 import { WallRenderer } from './wallRenderer';
@@ -109,6 +111,13 @@ const SABOTAGE_LABELS: Record<SabotageType, string> = {
   mirror_hole: '🪞 洞口左右鏡像！',
   short_preview: '👁️ NEXT 預覽縮短！',
   tight_threshold: '🎯 判定門檻提高！',
+};
+
+const STAGE_NEXT_TARGET: StartButtonTarget = {
+  nx: 0.5,
+  ny: 0.24,
+  nr: 0.11,
+  label: '下一關',
 };
 
 export class GameSession {
@@ -378,7 +387,7 @@ export class GameSession {
       );
     }
 
-    if (this.phase === 'calibrating' || this.phase === 'stage_break') {
+    if (this.phase === 'calibrating') {
       const calib = checkCalibrationReady(playerMask, this.isDuo);
       if (calib.ready) {
         this.calibHoldMs += dtMs;
@@ -388,19 +397,34 @@ export class GameSession {
       } else {
         this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 0.4);
       }
-      const prefixHint =
-        this.phase === 'stage_break'
-          ? `休息時間！下一關：${this.stageCfg.title} — ${calib.hint}`
-          : `${this.stageCfg.title} — ${calib.hint}`;
       this.renderer.renderCalibrationGuides(
         ctx,
         canvasW,
         canvasH,
         this.isDuo,
         this.calibHoldMs / 1600,
-        prefixHint,
+        `${this.stageCfg.title} — ${calib.hint}`,
         calib.targets,
         calib.hits,
+      );
+    } else if (this.phase === 'stage_break') {
+      const touched = isStartButtonTouched(playerMask, STAGE_NEXT_TARGET);
+      if (touched) {
+        this.calibHoldMs += dtMs;
+        if (this.calibHoldMs >= 2000) {
+          this.beginCountdown();
+        }
+      } else {
+        this.calibHoldMs = Math.max(0, this.calibHoldMs - dtMs * 0.4);
+      }
+      this.renderer.renderStageBreakCircle(
+        ctx,
+        canvasW,
+        canvasH,
+        this.stageCfg.stage,
+        STAGE_NEXT_TARGET,
+        touched,
+        this.calibHoldMs / 2000,
       );
     } else if (this.phase === 'wall_countdown') {
       this.countdownTimer += dtMs;

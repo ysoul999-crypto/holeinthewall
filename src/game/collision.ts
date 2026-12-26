@@ -227,7 +227,7 @@ export function getCalibrationTargets(isDuo: boolean): StartButtonTarget[] {
   ];
 }
 
-function isStartButtonTouched(playerMask: Uint8Array, btn: StartButtonTarget): boolean {
+export function isStartButtonTouched(playerMask: Uint8Array, btn: StartButtonTarget): boolean {
   const cx = btn.nx * MASK_W;
   const cy = btn.ny * MASK_H;
   const r = btn.nr * MASK_H;

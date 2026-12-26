@@ -711,6 +711,50 @@ export class WallRenderer {
     ctx.restore();
   }
 
+  public renderStageBreakCircle(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    stageNum: number,
+    target: StartButtonTarget,
+    isHit: boolean,
+    progress: number, // 0..1
+  ): void {
+    const bx = target.nx * canvasW;
+    const by = target.ny * canvasH;
+    const br = target.nr * canvasH;
+
+    ctx.save();
+    ctx.shadowColor = isHit ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 191, 36, 0.85)';
+    ctx.shadowBlur = 24;
+
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fillStyle = isHit ? 'rgba(34, 197, 94, 0.88)' : 'rgba(245, 158, 11, 0.78)';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    if (progress > 0) {
+      ctx.beginPath();
+      ctx.arc(bx, by, br + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+    }
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#090e1a';
+    ctx.font = `900 ${Math.round(br * 0.34)}px "Russo One", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isHit ? `進入 S${stageNum}!` : `碰觸 2 秒`, bx, by - 8);
+    ctx.font = `800 ${Math.round(br * 0.24)}px system-ui, sans-serif`;
+    ctx.fillText(`下一關 Stage ${stageNum}`, bx, by + 16);
+    ctx.restore();
+  }
+
   public renderCalibrationGuides(
     ctx: CanvasRenderingContext2D,
     canvasW: number,
