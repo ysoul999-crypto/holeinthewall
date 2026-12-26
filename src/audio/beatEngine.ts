@@ -210,8 +210,8 @@ export class BeatEngine {
   public setBgmDucking(ducked: boolean): void {
     if (!this.ctx || !this.bgmDuckGain) return;
     const now = this.ctx.currentTime;
-    const target = ducked ? 0.68 : 1.0;
-    this.bgmDuckGain.gain.setTargetAtTime(target, now, ducked ? 0.06 : 0.16);
+    const target = ducked ? 0.32 : 1.0;
+    this.bgmDuckGain.gain.setTargetAtTime(target, now, ducked ? 0.05 : 0.18);
   }
 
   public isSfxMuted(): boolean {
@@ -237,7 +237,7 @@ export class BeatEngine {
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     const gain = this.ctx.createGain();
-    gain.gain.value = 1.2;
+    gain.gain.value = 2.2;
     src.connect(gain);
     gain.connect(this.sfxGain);
     src.onended = () => onEnded?.();

@@ -48,7 +48,7 @@ const GLOBAL_COOLDOWN_MS = 2200;
 
 export class HostAnnouncer {
   private buffers = new Map<string, AudioBuffer>();
-  private loadingIds = new Set<string>();
+  private loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
   private preloaded = false;
 
   private lastPlayedIdByCategory = new Map<string, string>();
@@ -69,21 +69,26 @@ export class HostAnnouncer {
     }
   }
 
-  private async ensureBuffer(id: string): Promise<AudioBuffer | null> {
+  private ensureBuffer(id: string): Promise<AudioBuffer | null> {
     const cached = this.buffers.get(id);
-    if (cached) return cached;
-    if (this.loadingIds.has(id)) return null;
-    const url = VOICE_URL_BY_ID.get(id);
-    if (!url) return null;
+    if (cached) return Promise.resolve(cached);
+    const inFlight = this.loadingPromises.get(id);
+    if (inFlight) return inFlight;
 
-    this.loadingIds.add(id);
-    try {
-      const buf = await beatEngine.decodeAudioUrl(url);
-      if (buf) this.buffers.set(id, buf);
-      return buf;
-    } finally {
-      this.loadingIds.delete(id);
-    }
+    const url = VOICE_URL_BY_ID.get(id);
+    if (!url) return Promise.resolve(null);
+
+    const promise = (async () => {
+      try {
+        const buf = await beatEngine.decodeAudioUrl(url);
+        if (buf) this.buffers.set(id, buf);
+        return buf;
+      } finally {
+        this.loadingPromises.delete(id);
+      }
+    })();
+    this.loadingPromises.set(id, promise);
+    return promise;
   }
 
   public reset(): void {
@@ -158,28 +163,48 @@ export class HostAnnouncer {
   }
 
   private async playLine(line: VoiceLineDef): Promise<void> {
+    if (beatEngine.isSfxMuted()) return;
     const buf = await this.ensureBuffer(line.id);
-    if (!buf || beatEngine.isSfxMuted()) return;
+    if (beatEngine.isSfxMuted()) return;
 
     this.isSpeaking = true;
     this.lastSpokeAtMs = performance.now();
     this.lastPlayedIdByCategory.set(line.category, line.id);
 
-    const durMs = Math.max(800, Math.round(buf.duration * 1000));
-    this.currentSubtitle = { text: line.text, untilMs: performance.now() + durMs + 250 };
-
-    // Smoothly duck BGM to ~68% while host speaks
+    // Smoothly duck BGM while host speaks
     beatEngine.setBgmDucking(true);
 
-    const started = beatEngine.playVoiceBuffer(buf, () => {
+    if (buf) {
+      const durMs = Math.max(800, Math.round(buf.duration * 1000));
+      this.currentSubtitle = { text: line.text, untilMs: performance.now() + durMs + 250 };
+      const started = beatEngine.playVoiceBuffer(buf, () => {
+        this.isSpeaking = false;
+        beatEngine.setBgmDucking(false);
+      });
+      if (!started) {
+        this.isSpeaking = false;
+        beatEngine.setBgmDucking(false);
+      }
+      return;
+    }
+
+    // HTMLAudioElement fallback
+    const url = VOICE_URL_BY_ID.get(line.id);
+    if (!url) {
+      this.isSpeaking = false;
+      beatEngine.setBgmDucking(false);
+      return;
+    }
+    this.currentSubtitle = { text: line.text, untilMs: performance.now() + 2000 };
+    const audio = new Audio(url);
+    audio.onended = () => {
+      this.isSpeaking = false;
+      beatEngine.setBgmDucking(false);
+    };
+    void audio.play().catch(() => {
       this.isSpeaking = false;
       beatEngine.setBgmDucking(false);
     });
-
-    if (!started) {
-      this.isSpeaking = false;
-      beatEngine.setBgmDucking(false);
-    }
   }
 }
 
