@@ -425,6 +425,12 @@ export class GameSession {
     }
     this.renderer.renderPlayerOutline(ctx, canvasW, canvasH, playerMask, outlineState);
 
+    // Progressive Dragon Ball Ki Aura for Duo Versus Sabotage Energy
+    if (this.isVersus && this.p2 && (this.phase === 'playing' || this.phase === 'wall_countdown' || this.phase === 'miss_freeze')) {
+      this.renderer.renderDragonBallAura(ctx, canvasW, canvasH, 'p1', this.p1.sabotageEnergy, nowMs);
+      this.renderer.renderDragonBallAura(ctx, canvasW, canvasH, 'p2', this.p2.sabotageEnergy, nowMs);
+    }
+
     // Decaying screen shake transform during MISS freeze
     ctx.save();
     if (nowMs < this.screenShakeUntilMs) {

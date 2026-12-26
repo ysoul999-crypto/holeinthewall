@@ -539,6 +539,21 @@ body.is-playing .top-right-controls {
   transition: width 0.2s ease;
 }
 
+.sabotage-bar-fill.high {
+  background: linear-gradient(90deg, #fde047, #f472b6, #22d3ee);
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.9);
+  animation: kiPulse 0.45s infinite alternate;
+}
+
+@keyframes kiPulse {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.45);
+  }
+}
+
 .hud-bottom {
   display: flex;
   justify-content: space-between;
