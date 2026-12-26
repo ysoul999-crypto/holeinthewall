@@ -140,6 +140,35 @@ body.is-playing #game-canvas,
   background-color: #090e1a;
 }
 
+.setup-screen {
+  justify-content: space-between;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
+}
+
+.home-big-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin: auto 0;
+}
+
+.player-card.hero-choice {
+  padding: 24px 26px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.player-card.hero-choice h2 {
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.player-card.hero-choice p {
+  font-size: clamp(13px, 1.4vw, 15px);
+}
+
 .hero-header {
   display: flex;
   align-items: center;

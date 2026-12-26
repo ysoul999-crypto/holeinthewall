@@ -57,37 +57,48 @@ function buildShell(): void {
         <button id="btn-open-settings" class="icon-btn" title="設定與排行榜">⚙️</button>
       </div>
 
-      <!-- HOME SCREEN -->
+      <!-- HOME SCREEN (Clean: Solo / Duo + Latest Record only) -->
       <div
         id="home-screen"
         class="screen home-screen"
-        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.45) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
+        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.42) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
       >
+        <div class="hero-header">
+          <div>
+            <h1 class="brand-title">HOLE IN THE WALL — 音遊派對</h1>
+            <p class="brand-sub">iOS Safari 最佳化・MediaPipe 去背體感・日綜《腦壁》現場版</p>
+          </div>
+          <span id="vision-badge" class="pill-badge">📷 待命中</span>
+        </div>
+
+        <!-- Step 1: Choose Solo or Duo to enter Setup page -->
+        <div class="home-big-modes">
+          <button id="tab-solo" class="player-card hero-choice">
+            <h2>🧍 單人模式 (SOLO)</h2>
+            <p>點擊進入：挑戰賽（100 HP 無盡推進）／ 積分賽（Stage 1～16）</p>
+          </button>
+          <button id="tab-duo" class="player-card hero-choice">
+            <h2>👯 雙人派對 (DUO)</h2>
+            <p>點擊進入：雙人合作挑戰 ／ 對戰干擾互害 ／ 團隊積分賽</p>
+          </button>
+        </div>
+
+        <!-- Latest Broken Record Banner -->
+        <div id="home-latest-record" class="home-top3-card"></div>
+      </div>
+
+      <!-- SETUP SCREEN (Page 2: Sub-mode + Stage 1-16 + Top 3 + Start) -->
+      <div id="setup-screen" class="screen setup-screen hidden">
         <div>
           <div class="hero-header">
-            <div>
-              <h1 class="brand-title">HOLE IN THE WALL — 音遊派對完整版</h1>
-              <p class="brand-sub">iOS Safari 最佳化・MediaPipe 去背體感・Web Audio 動態節拍同步</p>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <button id="btn-back-home" class="btn-secondary" style="padding:8px 14px;">← 返回首頁</button>
+              <h2 id="setup-title" class="brand-title" style="font-size:clamp(20px,2.6vw,30px);">單人模式設定</h2>
             </div>
-            <span id="vision-badge" class="pill-badge">📷 待命中</span>
           </div>
 
-          <!-- Step 1: Solo or Duo -->
-          <div class="mode-tabs">
-            <button id="tab-solo" class="player-card active">
-              <h2>🧍 單人模式 (SOLO)</h2>
-              <p>挑戰極限關卡或衝刺 20 題音遊 Combo 高分榜</p>
-            </button>
-            <button id="tab-duo" class="player-card">
-              <h2>👯 雙人派對 (DUO)</h2>
-              <p>共用前鏡頭左右分區：合作闖關、對戰干擾、團隊積分</p>
-            </button>
-          </div>
-
-          <!-- Step 2: Sub-mode -->
           <div id="submode-grid" class="submode-grid"></div>
 
-          <!-- Step 3: Stage selector (for Score / Versus) -->
           <div id="stage-selector-wrap">
             <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">
               選擇關卡 (Stage 1～16，每關 10 題，達 B 級自動解鎖下一關)：
@@ -95,13 +106,12 @@ function buildShell(): void {
             <div id="stage-grid" class="stage-grid"></div>
           </div>
 
-          <!-- Home Top-3 Leaderboard Preview -->
           <div id="home-top3-card" class="home-top3-card"></div>
         </div>
 
         <div class="home-footer">
           <div style="font-size:12px;color:var(--text-muted);">
-            💡 iPhone 可點分享「加入主畫面」全螢幕遊玩，或 AirPlay 投放電視！
+            💡 iPhone 可用 Safari「加入主畫面」全螢幕遊玩，或 AirPlay 投放客廳電視！
           </div>
           <div style="display:flex;gap:10px;align-items:center;">
             <button id="btn-demo-start" class="btn-secondary">🤖 無鏡頭模擬試玩</button>
@@ -183,12 +193,22 @@ function bindGlobalEvents(): void {
   document.getElementById('tab-solo')!.addEventListener('click', () => {
     playerMode = 'solo';
     if (subMode === 'versus') subMode = 'challenge';
+    document.getElementById('home-screen')!.classList.add('hidden');
+    document.getElementById('setup-screen')!.classList.remove('hidden');
     renderHomeSelectors();
   });
 
   document.getElementById('tab-duo')!.addEventListener('click', () => {
     playerMode = 'duo';
+    document.getElementById('home-screen')!.classList.add('hidden');
+    document.getElementById('setup-screen')!.classList.remove('hidden');
     renderHomeSelectors();
+  });
+
+  document.getElementById('btn-back-home')!.addEventListener('click', () => {
+    document.getElementById('setup-screen')!.classList.add('hidden');
+    document.getElementById('home-screen')!.classList.remove('hidden');
+    renderHomeLatestRecord();
   });
 
   document.getElementById('btn-start-game')!.addEventListener('click', () => {
@@ -210,14 +230,49 @@ function bindGlobalEvents(): void {
     stopActiveGame();
     document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
+    document.getElementById('setup-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
-    renderHomeSelectors();
+    renderHomeLatestRecord();
+  });
+}
+
+function renderHomeLatestRecord(): void {
+  const el = document.getElementById('home-latest-record');
+  if (!el) return;
+  const lb = loadLeaderboard();
+  const latest = lb.latestRecord;
+
+  el.innerHTML = `
+    <div class="home-top3-header">
+      <span>🔥 最新打破紀錄</span>
+      <button id="btn-home-lb" class="icon-btn" style="padding:4px 12px;font-size:12px;">🏆 完整排行榜</button>
+    </div>
+    ${
+      latest
+        ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:4px 2px;">
+            <div>
+              <span class="new-record-badge" style="margin-right:8px;">NEW RECORD</span>
+              <strong style="font-size:15px;">${latest.name}</strong>
+              <span style="color:var(--blue);font-size:13px;margin-left:6px;">[${latest.modeLabel}]</span>
+            </div>
+            <div class="hud-mono" style="font-size:14px;color:var(--gold);">${latest.summary} ・ ${latest.date}</div>
+          </div>`
+        : `<div style="font-size:13px;color:var(--text-muted);padding:4px 2px;">尚無破紀錄資料，快點選上方「單人」或「雙人」搶下第一筆新紀錄！</div>`
+    }
+  `;
+
+  document.getElementById('btn-home-lb')!.addEventListener('click', () => {
+    renderLeaderboardModal();
+    document.getElementById('lb-modal')!.classList.remove('hidden');
   });
 }
 
 function renderHomeSelectors(): void {
-  document.getElementById('tab-solo')!.classList.toggle('active', playerMode === 'solo');
-  document.getElementById('tab-duo')!.classList.toggle('active', playerMode === 'duo');
+  renderHomeLatestRecord();
+  const setupTitle = document.getElementById('setup-title');
+  if (setupTitle) {
+    setupTitle.textContent = playerMode === 'solo' ? '🧍 單人模式 — 選擇細項' : '👯 雙人派對 — 選擇細項';
+  }
 
   const subGrid = document.getElementById('submode-grid')!;
   const subOptions: Array<{ id: SubMode; title: string; desc: string }> =
@@ -394,6 +449,7 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
 
   document.body.classList.add('is-playing');
   document.getElementById('home-screen')!.classList.add('hidden');
+  document.getElementById('setup-screen')!.classList.add('hidden');
   document.getElementById('results-modal')!.classList.add('hidden');
   document.getElementById('game-screen')!.classList.remove('hidden');
 
@@ -665,8 +721,9 @@ function renderResultsModal(res: GameSessionResult): void {
     modal.classList.add('hidden');
     document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
+    document.getElementById('setup-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
-    renderHomeSelectors();
+    renderHomeLatestRecord();
   });
 
   document.getElementById('btn-res-retry')!.addEventListener('click', () => {

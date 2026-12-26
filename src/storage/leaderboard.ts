@@ -32,12 +32,20 @@ export interface VersusRecord {
   date: string;
 }
 
+export interface LatestRecordBanner {
+  modeLabel: string;
+  name: string;
+  summary: string;
+  date: string;
+}
+
 export interface LeaderboardData {
   soloChallenge: ChallengeRecord[];
   soloScore: ScoreRecord[];
   duoChallenge: ChallengeRecord[];
   duoVersus: VersusRecord[];
   duoScore: ScoreRecord[];
+  latestRecord?: LatestRecordBanner;
 }
 
 function emptyLeaderboard(): LeaderboardData {
@@ -132,9 +140,18 @@ export function recordSessionToLeaderboard(
     const trimmed = bucket.slice(0, 30);
     if (mode === 'solo-challenge') lb.soloChallenge = trimmed;
     else lb.duoChallenge = trimmed;
-    saveLeaderboard(lb);
     const rankIdx = trimmed.findIndex((r) => r.id === entry.id);
-    return rankIdx >= 0 && rankIdx < 10;
+    const isTop10 = rankIdx >= 0 && rankIdx < 10;
+    if (isTop10) {
+      lb.latestRecord = {
+        modeLabel: mode === 'solo-challenge' ? '單人・挑戰賽' : '雙人・挑戰賽',
+        name: cleanName,
+        summary: `第 #${rankIdx + 1} 名｜Stage ${result.highestStageReached}・${result.questionsCleared} 題 (${result.score.toLocaleString()} 分)`,
+        date,
+      };
+    }
+    saveLeaderboard(lb);
+    return isTop10;
   }
 
   if (mode === 'solo-score' || mode === 'duo-score') {
@@ -158,9 +175,18 @@ export function recordSessionToLeaderboard(
     const combined = [...otherEntries, ...keptStage];
     if (mode === 'solo-score') lb.soloScore = combined;
     else lb.duoScore = combined;
-    saveLeaderboard(lb);
     const rankIdx = keptStage.findIndex((r) => r.id === entry.id);
-    return rankIdx >= 0 && rankIdx < 10;
+    const isTop10 = rankIdx >= 0 && rankIdx < 10;
+    if (isTop10) {
+      lb.latestRecord = {
+        modeLabel: `${mode === 'solo-score' ? '單人・積分賽' : '雙人・積分賽'} (Stage ${result.stage})`,
+        name: cleanName,
+        summary: `第 #${rankIdx + 1} 名｜${result.score.toLocaleString()} 分 (${result.rank}・${result.avgFitRate.toFixed(1)}%)`,
+        date,
+      };
+    }
+    saveLeaderboard(lb);
+    return isTop10;
   }
 
   // duo-versus
@@ -193,9 +219,18 @@ export function recordSessionToLeaderboard(
       b.sabotageHits - a.sabotageHits,
   );
   lb.duoVersus = lb.duoVersus.slice(0, 30);
-  saveLeaderboard(lb);
   const rankIdx = lb.duoVersus.findIndex((r) => r.id === entry.id);
-  return rankIdx >= 0 && rankIdx < 10;
+  const isTop10 = rankIdx >= 0 && rankIdx < 10;
+  if (isTop10) {
+    lb.latestRecord = {
+      modeLabel: '雙人・對戰賽',
+      name: winnerLabel,
+      summary: `第 #${rankIdx + 1} 名｜剩餘 ${bestHp} HP・干擾 ${totalSabotage}`,
+      date,
+    };
+  }
+  saveLeaderboard(lb);
+  return isTop10;
 }
 
 /**
