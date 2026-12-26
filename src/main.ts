@@ -375,7 +375,11 @@ function renderHud(snap: HudSnapshot): void {
     skipBtn.textContent = '⏭ 略過站位';
   }
 
-  if (snap.mode === 'duo-versus' && snap.p2) {
+  if (snap.phase === 'calibrating' || snap.phase === 'stage_break') {
+    leftEl.classList.add('hidden');
+    rightEl.classList.add('hidden');
+  } else if (snap.mode === 'duo-versus' && snap.p2) {
+    leftEl.classList.remove('hidden');
     rightEl.classList.remove('hidden');
     leftEl.innerHTML = `
       <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
@@ -390,6 +394,7 @@ function renderHud(snap: HudSnapshot): void {
       <div class="hud-mono" style="font-size:12px;margin-top:2px;">幹擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
     `;
   } else {
+    leftEl.classList.remove('hidden');
     const showHp = snap.mode.endsWith('-challenge');
     leftEl.innerHTML = `
       <div class="hud-mono hud-score">${snap.p1.score.toLocaleString()}</div>
