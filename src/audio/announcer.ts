@@ -6,6 +6,12 @@ export type AnnouncerCategory =
   | 'miss'
   | 'combo'
   | 'audience'
+  | 'safe'
+  | 'sabotage'
+  | 'stage_intro'
+  | 'ready'
+  | 'result_good'
+  | 'result_bad'
   | (string & {});
 
 export interface VoiceLineDef {
@@ -60,9 +66,30 @@ export const VOICE_CATALOG: VoiceLineDef[] = [
   { id: 'aud_09', category: 'audience', text: '調整姿勢啊！' },
   { id: 'aud_10', category: 'audience', text: 'FIGHT!' },
   { id: 'aud_11', category: 'audience', text: '你可以的！絕對沒問題！' },
+
+  { id: 'safe_01', category: 'safe', text: '好險！驚險擦邊過關！！' },
+  { id: 'safe_02', category: 'safe', text: '喔喔！？勉強鑽過去啦！' },
+  { id: 'safe_03', category: 'safe', text: '閃得漂亮！好險過關！' },
+
+  { id: 'sab_01', category: 'sabotage', text: '哇！干擾時間到啦！！' },
+  { id: 'sab_02', category: 'sabotage', text: '喂！這太犯規了吧！？' },
+  { id: 'sab_03', category: 'sabotage', text: '加速啦！快讓對手撞牆！' },
+  { id: 'sab_04', category: 'sabotage', text: '哇啊！太壞心了吧！！' },
+
+  { id: 'intro_01', category: 'stage_intro', text: '來囉下一關！從這裡開始變快囉！' },
+  { id: 'intro_02', category: 'stage_intro', text: '最後一題！拿出氣勢衝啊！' },
+  { id: 'intro_03', category: 'stage_intro', text: '終於來到魔王關！做好心理準備吧！！' },
+
+  { id: 'ready_01', category: 'ready', text: '全員就位！準備好了嗎！？' },
+  { id: 'ready_02', category: 'ready', text: '好！站得超標準！' },
+
+  { id: 'res_01', category: 'result_good', text: '太精彩了！！完美通關！！' },
+  { id: 'res_02', category: 'result_good', text: '太棒了！刷新紀錄啦！！' },
+  { id: 'res_03', category: 'result_bad', text: '真可惜！撞牆出局啦！！' },
+  { id: 'res_04', category: 'result_bad', text: '再來一次！雪恥復仇吧！' },
 ];
 
-const GLOBAL_COOLDOWN_MS = 2200;
+const GLOBAL_COOLDOWN_MS = 1000;
 
 export class HostAnnouncer {
   private buffers = new Map<string, AudioBuffer>();

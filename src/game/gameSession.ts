@@ -232,6 +232,7 @@ export class GameSession {
   }
 
   private beginCountdown(): void {
+    hostAnnouncer.trigger('ready', { priority: true });
     void beatEngine.startMusic();
     this.beginWallCountdown();
   }
@@ -274,8 +275,14 @@ export class GameSession {
     beatEngine.startWallCycle(this.stageCfg.beatsPerWall, speedMult);
     this.spawnOrbsForWall();
 
-    // Host announcer: guaranteed on Q1, low-probability hype on subsequent approaching walls
-    if (this.questionIdx === 0 || Math.random() < 0.30) {
+    // Host & Stage Intro announcer
+    if (this.questionIdx === this.deck.length - 1) {
+      hostAnnouncer.trigger('stage_intro', { allowedIds: ['intro_02'] });
+    } else if (this.questionIdx === 0 && this.currentStage >= 15) {
+      hostAnnouncer.trigger('stage_intro', { allowedIds: ['intro_03'] });
+    } else if (this.questionIdx === 0 && this.currentStage >= 2) {
+      hostAnnouncer.trigger('stage_intro', { allowedIds: ['intro_01'] });
+    } else if (this.questionIdx === 0 || Math.random() < 0.80) {
       hostAnnouncer.trigger('approaching');
     }
   }
@@ -378,10 +385,10 @@ export class GameSession {
     } else if (this.phase === 'playing' && this.wallSolidMask) {
       const { scale } = beatEngine.getWallProgress();
 
-      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.50..0.66)
-      if (!this.audienceTriggeredThisWall && scale >= 0.50 && scale <= 0.68 && this.wallSolidMask) {
+      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.48..0.68)
+      if (!this.audienceTriggeredThisWall && scale >= 0.48 && scale <= 0.68 && this.wallSolidMask) {
         this.audienceTriggeredThisWall = true;
-        if (Math.random() < 0.50) {
+        if (Math.random() < 0.85) {
           const liveFit = evaluateWallFit(playerMask, this.wallSolidMask, {
             thresholdShift: this.stageCfg.thresholdShift,
             leniencyOffset: this.settings.leniencyOffset,
@@ -495,10 +502,10 @@ export class GameSession {
 
       const { scale } = beatEngine.getWallProgress();
 
-      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.50..0.66)
-      if (!this.audienceTriggeredThisWall && scale >= 0.50 && scale <= 0.68 && this.wallSolidMask) {
+      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.48..0.68)
+      if (!this.audienceTriggeredThisWall && scale >= 0.48 && scale <= 0.68 && this.wallSolidMask) {
         this.audienceTriggeredThisWall = true;
-        if (Math.random() < 0.50) {
+        if (Math.random() < 0.85) {
           const liveFit = evaluateWallFit(playerMask, this.wallSolidMask, {
             thresholdShift: this.stageCfg.thresholdShift,
             leniencyOffset: this.settings.leniencyOffset,
@@ -587,10 +594,10 @@ export class GameSession {
       const shortPreviewSab = this.activeSabotages.some((s) => s.type === 'short_preview');
       const { scale } = beatEngine.getWallProgress();
 
-      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.50..0.66)
-      if (!this.audienceTriggeredThisWall && scale >= 0.50 && scale <= 0.68 && this.wallSolidMask) {
+      // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.48..0.68)
+      if (!this.audienceTriggeredThisWall && scale >= 0.48 && scale <= 0.68 && this.wallSolidMask) {
         this.audienceTriggeredThisWall = true;
-        if (Math.random() < 0.50) {
+        if (Math.random() < 0.85) {
           const liveFit = evaluateWallFit(playerMask, this.wallSolidMask, {
             thresholdShift: this.stageCfg.thresholdShift,
             leniencyOffset: this.settings.leniencyOffset,
@@ -723,6 +730,7 @@ export class GameSession {
     const type = types[Math.floor(Math.random() * types.length)];
     attacker.sabotageHits += 1;
     beatEngine.triggerSabotageSweep();
+    hostAnnouncer.trigger('sabotage', { priority: true });
 
     const attackerLabel: 'P1' | 'P2' = target === 'p2' ? 'P1' : 'P2';
     const targetLabel: 'P1' | 'P2' = target === 'p1' ? 'P1' : 'P2';
@@ -836,6 +844,8 @@ export class GameSession {
           } else {
             hostAnnouncer.trigger('perfect');
           }
+        } else {
+          hostAnnouncer.trigger('safe');
         }
         this.triggerSuccessFX(resP1.grade, canvasW, canvasH, nowMs);
         this.advanceAfterWall();
@@ -870,6 +880,8 @@ export class GameSession {
         } else {
           hostAnnouncer.trigger('perfect');
         }
+      } else {
+        hostAnnouncer.trigger('safe');
       }
       this.triggerSuccessFX(res.grade, canvasW, canvasH, nowMs);
       this.advanceAfterWall();
@@ -1022,6 +1034,11 @@ export class GameSession {
         ? this.p1.fitRates.reduce((a, b) => a + b, 0) / this.p1.fitRates.length
         : 0;
     const rank = computeRank(avgFit);
+    if (rank === 'S' || rank === 'A') {
+      hostAnnouncer.trigger('result_good', { priority: true });
+    } else {
+      hostAnnouncer.trigger('result_bad', { priority: true });
+    }
 
     let unlockedNextStage: number | null = null;
     if (!this.isChallenge && !this.isVersus && (rank === 'S' || rank === 'A' || rank === 'B')) {
