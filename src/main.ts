@@ -58,7 +58,11 @@ function buildShell(): void {
       </div>
 
       <!-- HOME SCREEN -->
-      <div id="home-screen" class="screen home-screen">
+      <div
+        id="home-screen"
+        class="screen home-screen"
+        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.45) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
+      >
         <div>
           <div class="hero-header">
             <div>
