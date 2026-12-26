@@ -266,7 +266,7 @@ export class GameSession {
     this.audienceTriggeredThisWall = false;
     this.nextOrbShieldBonus = 0;
     this.renderer.prepareWallTexture(q, this.stageCfg, q.mirrored);
-    this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage === 1 ? 2.5 : 1.5);
+    this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage <= 4 ? 3.0 : 2.5);
 
     // Check speed surge sabotage
     const speedSab = this.activeSabotages.find((s) => s.type === 'speed_surge');
@@ -939,7 +939,7 @@ export class GameSession {
       stats.perfectCount++;
       stats.combo++;
       basePts = 1000;
-      if (useHp) stats.hp = Math.min(stats.maxHp, stats.hp + 4);
+      if (useHp) stats.hp = Math.min(stats.maxHp, stats.hp + 6);
     } else if (grade === 'GREAT') {
       stats.greatCount++;
       stats.combo++;
@@ -948,11 +948,11 @@ export class GameSession {
       stats.goodCount++;
       stats.combo++;
       basePts = 400;
-      if (useHp) stats.hp = Math.max(0, stats.hp - 6);
+      if (useHp) stats.hp = Math.max(0, stats.hp - 3);
     } else {
       stats.missCount++;
       stats.combo = 0;
-      if (useHp) stats.hp = Math.max(0, stats.hp - 25);
+      if (useHp) stats.hp = Math.max(0, stats.hp - 18);
     }
     stats.maxCombo = Math.max(stats.maxCombo, stats.combo);
     const pts = Math.round(basePts * getComboMultiplier(stats.combo));

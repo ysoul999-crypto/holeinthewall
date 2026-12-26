@@ -418,7 +418,7 @@ export function poseToQuestion(
   const shouldMirror =
     forceMirror || (pose.allowMirror === true && pose.stage >= 6 && Math.random() < 0.5);
   let baseShapes = shouldMirror ? mirrorShapes(pose.shapes) : pose.shapes;
-  if (pose.stage <= 5) {
+  if (pose.stage <= 6) {
     baseShapes = groundShapesToFloor(baseShapes);
   }
   if (versusMode) {
