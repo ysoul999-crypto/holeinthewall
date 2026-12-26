@@ -90,6 +90,9 @@ function buildShell(): void {
             </div>
             <div id="stage-grid" class="stage-grid"></div>
           </div>
+
+          <!-- Home Top-3 Leaderboard Preview -->
+          <div id="home-top3-card" class="home-top3-card"></div>
         </div>
 
         <div class="home-footer">
@@ -291,6 +294,73 @@ function renderHomeSelectors(): void {
       });
     });
   }
+
+  renderHomeTop3();
+}
+
+function renderHomeTop3(): void {
+  const card = document.getElementById('home-top3-card');
+  if (!card) return;
+  const lb = loadLeaderboard();
+  const mode = getFullMode();
+  const medals = ['🥇', '🥈', '🥉'];
+
+  let itemsHtml = '';
+  if (mode === 'solo-challenge' || mode === 'duo-challenge') {
+    const rows = (mode === 'solo-challenge' ? lb.soloChallenge : lb.duoChallenge).slice(0, 3);
+    itemsHtml = [0, 1, 2]
+      .map((i) => {
+        const r = rows[i];
+        return r
+          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>Stage ${r.maxStage}・${r.questionsCleared} 題 (${r.score.toLocaleString()})</span></div>`
+          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
+      })
+      .join('');
+  } else if (mode === 'duo-versus') {
+    const rows = lb.duoVersus.slice(0, 3);
+    itemsHtml = [0, 1, 2]
+      .map((i) => {
+        const r = rows[i];
+        return r
+          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>${r.wins} 勝・剩 ${r.remainingHp} HP・干擾 ${r.sabotageHits}</span></div>`
+          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
+      })
+      .join('');
+  } else {
+    const source = mode === 'solo-score' ? lb.soloScore : lb.duoScore;
+    const rows = source.filter((r) => r.stage === selectedStage).slice(0, 3);
+    itemsHtml = [0, 1, 2]
+      .map((i) => {
+        const r = rows[i];
+        return r
+          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>${r.score.toLocaleString()} 分 (${r.rank}・${r.avgFitRate}%)</span></div>`
+          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">Stage ${selectedStage} 尚無紀錄</span></div>`;
+      })
+      .join('');
+  }
+
+  const modeLabelMap: Record<FullGameMode, string> = {
+    'solo-challenge': '單人・挑戰賽',
+    'solo-score': `單人・積分賽 (S${selectedStage})`,
+    'duo-challenge': '雙人・挑戰賽',
+    'duo-versus': '雙人・對戰賽',
+    'duo-score': `雙人・積分賽 (S${selectedStage})`,
+  };
+
+  card.innerHTML = `
+    <div class="home-top3-header">
+      <span>🏆 目前前三名 — ${modeLabelMap[mode]}</span>
+      <button id="btn-home-open-lb" class="icon-btn" style="padding:4px 10px;font-size:12px;">📋 完整排行榜</button>
+    </div>
+    <div class="home-top3-list">${itemsHtml}</div>
+  `;
+
+  document.getElementById('btn-home-open-lb')!.addEventListener('click', () => {
+    lbTab = mode;
+    lbStageFilter = selectedStage;
+    renderLeaderboardModal();
+    document.getElementById('lb-modal')!.classList.remove('hidden');
+  });
 }
 
 async function startGameFlow(forceDemo: boolean): Promise<void> {
@@ -378,13 +448,13 @@ function renderHud(snap: HudSnapshot): void {
       <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
       <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
       <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p1.sabotageEnergy}%"></div></div>
-      <div class="hud-mono" style="font-size:12px;margin-top:2px;">幹擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
+      <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
     `;
     rightEl.innerHTML = `
       <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP</div>
       <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
       <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p2.sabotageEnergy}%"></div></div>
-      <div class="hud-mono" style="font-size:12px;margin-top:2px;">幹擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
+      <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
     `;
   } else {
     leftEl.classList.remove('hidden');
@@ -404,8 +474,17 @@ function renderHud(snap: HudSnapshot): void {
     rightEl.innerHTML = '';
   }
 
-  // Center warnings & sabotage alerts (do NOT persistently show Stage/Sub-stage badge)
+  // Center warnings, flashy sabotage attack banner & host subtitles
   const centerItems: string[] = [];
+  if (snap.sabotageBanner) {
+    const p1Atk = snap.sabotageBanner.attacker === 'P1';
+    centerItems.push(`
+      <div class="sabotage-attack-banner">
+        <div class="sab-title">⚡ <span style="color:${p1Atk ? '#38bdf8' : '#f472b6'}">${snap.sabotageBanner.attacker}</span> 干擾 ➔ <span style="color:${p1Atk ? '#f472b6' : '#38bdf8'}">${snap.sabotageBanner.target}</span>！</div>
+        <div class="sab-sub">${snap.sabotageBanner.effectLabel}</div>
+      </div>
+    `);
+  }
   if (snap.hostSubtitle) {
     centerItems.push(
       `<div class="hud-box" style="border-color:var(--gold);background:rgba(15,23,42,0.92);font-size:15px;font-weight:900;color:#fde047;">🎙️ ${snap.hostSubtitle}</div>`,

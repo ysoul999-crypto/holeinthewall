@@ -71,6 +71,11 @@ export interface HudSnapshot {
   duoWarning: string | null;
   countdownText: string;
   orbBanner: string | null;
+  sabotageBanner: {
+    attacker: 'P1' | 'P2';
+    target: 'P1' | 'P2';
+    effectLabel: string;
+  } | null;
   hostSubtitle: string | null;
 }
 
@@ -148,6 +153,12 @@ export class GameSession {
   private activeSabotages: ActiveSabotage[] = [];
   private orbs: OrbItem[] = [];
   private orbBanner: { text: string; untilMs: number } | null = null;
+  private sabotageBanner: {
+    attacker: 'P1' | 'P2';
+    target: 'P1' | 'P2';
+    effectLabel: string;
+    untilMs: number;
+  } | null = null;
   private nextOrbShieldBonus = 0;
 
   private wallSolidMask: Uint8Array | null = null;
@@ -680,8 +691,8 @@ export class GameSession {
       const targetSide = hitByP1 ? 'p2' : 'p1';
       attacker.orbSabotageHits += 1;
       attacker.sabotageEnergy = Math.min(100, attacker.sabotageEnergy + 40);
-      this.triggerRandomSabotage(attacker, targetSide);
-      this.renderer.spawnParticles(px, py, 22, ['#a855f7', '#22d3ee', '#ffffff'], 7);
+      this.triggerRandomSabotage(attacker, targetSide, canvasW, canvasH, nowMs);
+      this.renderer.spawnParticles(px, py, 22, ['#a855f7', '#22d3ee', '#ffffff'], 7, 'star');
       this.orbBanner = {
         text: `⚡ ${hitByP1 ? 'P1' : 'P2'} 觸碰干擾球命中對手！`,
         untilMs: nowMs + 1500,
@@ -701,15 +712,39 @@ export class GameSession {
     }
   }
 
-  private triggerRandomSabotage(attacker: PlayerRoundStats, target: 'p1' | 'p2'): void {
+  private triggerRandomSabotage(
+    attacker: PlayerRoundStats,
+    target: 'p1' | 'p2',
+    canvasW: number,
+    canvasH: number,
+    nowMs: number,
+  ): void {
     const types: SabotageType[] = ['speed_surge', 'mirror_hole', 'short_preview', 'tight_threshold'];
     const type = types[Math.floor(Math.random() * types.length)];
     attacker.sabotageHits += 1;
     beatEngine.triggerSabotageSweep();
+
+    const attackerLabel: 'P1' | 'P2' = target === 'p2' ? 'P1' : 'P2';
+    const targetLabel: 'P1' | 'P2' = target === 'p1' ? 'P1' : 'P2';
+    const effectLabel = SABOTAGE_LABELS[type];
+
+    this.sabotageBanner = {
+      attacker: attackerLabel,
+      target: targetLabel,
+      effectLabel,
+      untilMs: nowMs + 2200,
+    };
+
+    // Visual shockwave & lightning particles on target player's half!
+    const tx = canvasW * (target === 'p1' ? 0.25 : 0.75);
+    const ty = canvasH * 0.45;
+    this.renderer.spawnShockwave(tx, ty, canvasW * 0.36, '#ec4899');
+    this.renderer.spawnParticles(tx, ty, 26, ['#a855f7', '#ec4899', '#22d3ee', '#fde047'], 8.5, 'star');
+
     this.activeSabotages.push({
       target,
       type,
-      label: `${target.toUpperCase()} 中招：${SABOTAGE_LABELS[type]}`,
+      label: `${attackerLabel} ➔ ${targetLabel}：${effectLabel}`,
       remainingWalls: this.currentStage >= 8 ? 2 : 1,
       intensity: this.currentStage >= 7 ? 1.3 : 1.0,
     });
@@ -754,14 +789,14 @@ export class GameSession {
         this.p1.sabotageEnergy += 35;
         if (this.p1.sabotageEnergy >= 100) {
           this.p1.sabotageEnergy -= 100;
-          this.triggerRandomSabotage(this.p1, 'p2');
+          this.triggerRandomSabotage(this.p1, 'p2', canvasW, canvasH, nowMs);
         }
       }
       if (resP2.grade === 'PERFECT') {
         this.p2.sabotageEnergy += 35;
         if (this.p2.sabotageEnergy >= 100) {
           this.p2.sabotageEnergy -= 100;
-          this.triggerRandomSabotage(this.p2, 'p1');
+          this.triggerRandomSabotage(this.p2, 'p1', canvasW, canvasH, nowMs);
         }
       }
 
@@ -1043,6 +1078,14 @@ export class GameSession {
       duoWarning: this.duoWarning,
       countdownText: this.phase === 'wall_countdown' ? String(3 - step) : '',
       orbBanner: this.orbBanner && nowMs < this.orbBanner.untilMs ? this.orbBanner.text : null,
+      sabotageBanner:
+        this.sabotageBanner && nowMs < this.sabotageBanner.untilMs
+          ? {
+              attacker: this.sabotageBanner.attacker,
+              target: this.sabotageBanner.target,
+              effectLabel: this.sabotageBanner.effectLabel,
+            }
+          : null,
       hostSubtitle: hostAnnouncer.getSubtitle(nowMs),
     });
   }
