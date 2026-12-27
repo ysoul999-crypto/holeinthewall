@@ -21,6 +21,7 @@ export interface ActiveSabotage {
   label: string;
   remainingWalls: number;
   intensity: number; // 1.0 - 1.5 based on stage
+  skipNextDecrement?: boolean;
 }
 
 export type OrbKind = 'gold_bonus' | 'green_shield' | 'purple_sabotage' | 'red_decoy' | 'bomb_trap';

@@ -879,6 +879,7 @@ function renderHud(snap: HudSnapshot): void {
       stageDockEl.innerHTML = '';
     }
 
+    judgeEl.style.width = '';
     if (snap.phase === 'stage_break') {
       const snaps = snap.stageTopSnapshots;
       judgeEl.innerHTML = `
@@ -904,14 +905,15 @@ function renderHud(snap: HudSnapshot): void {
       if (snap.mode === 'duo-versus' && snap.lastJudgmentP2) {
         const p1 = snap.lastJudgmentP1;
         const p2 = snap.lastJudgmentP2;
+        judgeEl.style.width = '100%';
         judgeEl.innerHTML = `
-          <div style="display:flex;gap:36px;align-items:center;" class="grade-pop">
-            <div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;width:100%;align-items:start;" class="grade-pop">
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
               <div style="font-size:14px;font-weight:900;color:#38bdf8;">P1 (${p1.fitRate.toFixed(0)}%)</div>
               <div class="grade-text grade-${p1.grade}" style="font-size:36px;">${p1.grade}</div>
               ${p1.combo >= 2 ? `<div class="ddr-combo ${p1.combo >= 5 ? 'fever' : ''}" style="font-size:26px;"><span class="ddr-num">${p1.combo}</span><span class="ddr-label">combo</span></div>` : ''}
             </div>
-            <div>
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
               <div style="font-size:14px;font-weight:900;color:#f472b6;">P2 (${p2.fitRate.toFixed(0)}%)</div>
               <div class="grade-text grade-${p2.grade}" style="font-size:36px;">${p2.grade}</div>
               ${p2.combo >= 2 ? `<div class="ddr-combo ${p2.combo >= 5 ? 'fever' : ''}" style="font-size:26px;"><span class="ddr-num">${p2.combo}</span><span class="ddr-label">combo</span></div>` : ''}

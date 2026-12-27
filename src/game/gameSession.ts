@@ -313,9 +313,9 @@ export class GameSession {
             kind: 'bomb_trap',
             nx,
             ny,
-            nr: 0.082,
-            spawnScale: 0.26 + i * 0.12,
-            expireScale: 0.90,
+            nr: 0.085,
+            spawnScale: 0.20 + i * 0.08,
+            expireScale: 0.94,
             hit: false,
           });
         }
@@ -586,8 +586,8 @@ export class GameSession {
         }
       }
 
-      // Check Orb & Bomb hits while scale in [0.25, 0.92]
-      if (scale >= 0.25 && scale <= 0.92 && this.orbs.length > 0) {
+      // Check Orb & Bomb hits while scale in [0.20, 0.94]
+      if (scale >= 0.20 && scale <= 0.94 && this.orbs.length > 0) {
         const hits = checkOrbHits(playerMask, this.orbs, scale, nowMs);
         for (const orb of hits) {
           this.handleOrbHit(orb, canvasW, canvasH, nowMs);
@@ -888,6 +888,7 @@ export class GameSession {
       label: `${attackerLabel} ➔ ${targetLabel}：${effectLabel}`,
       remainingWalls: this.currentStage >= 8 ? 2 : 1,
       intensity: this.currentStage >= 7 ? 1.3 : 1.0,
+      skipNextDecrement: true,
     });
   }
 
@@ -1144,9 +1145,13 @@ export class GameSession {
   private advanceAfterWall(): void {
     this.totalCleared++;
 
-    // Decrement sabotage durations
+    // Decrement sabotage durations (skip the wall on which the sabotage was just triggered)
     this.activeSabotages = this.activeSabotages
-      .map((s) => ({ ...s, remainingWalls: s.remainingWalls - 1 }))
+      .map((s) =>
+        s.skipNextDecrement
+          ? { ...s, skipNextDecrement: false }
+          : { ...s, remainingWalls: s.remainingWalls - 1 },
+      )
       .filter((s) => s.remainingWalls > 0);
 
     // Check HP KO in Challenge or Versus
