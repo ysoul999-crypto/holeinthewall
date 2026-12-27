@@ -1,24 +1,21 @@
 import { JudgmentGrade, OrbKind, StageConfig } from '../types/game';
 import marioKartSfxUrl from '../../sound/mariokarts.mp3';
-import stage1BgmUrl from '../../sound/bgm/stage1.mp3';
-import stage2BgmUrl from '../../sound/bgm/stage2.mp3';
-import stage3BgmUrl from '../../sound/bgm/stage3.mp3';
-import stage4BgmUrl from '../../sound/bgm/stage4.mp3';
-import stage5BgmUrl from '../../sound/bgm/stage5.mp3';
-import stage6BgmUrl from '../../sound/bgm/stage6.mp3';
-import stage7BgmUrl from '../../sound/bgm/stage7.mp3';
-import stage8BgmUrl from '../../sound/bgm/stage8.mp3';
 
-const STAGE_BGM_URLS: Record<number, string> = {
-  1: stage1BgmUrl,
-  2: stage2BgmUrl,
-  3: stage3BgmUrl,
-  4: stage4BgmUrl,
-  5: stage5BgmUrl,
-  6: stage6BgmUrl,
-  7: stage7BgmUrl,
-  8: stage8BgmUrl,
-};
+// Auto-discover all stageX.mp3 / stageX_a.mp3 / stageX_b.mp3 inside sound/bgm/
+const BGM_MODULES = import.meta.glob('../../sound/bgm/*.mp3', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
+
+const STAGE_BGM_POOL: Record<number, string[]> = {};
+for (const [path, url] of Object.entries(BGM_MODULES)) {
+  const m = path.match(/\/stage(\d+)(?:_[a-z0-9]+)?\.mp3$/i);
+  if (m) {
+    const st = Number(m[1]);
+    if (!STAGE_BGM_POOL[st]) STAGE_BGM_POOL[st] = [];
+    STAGE_BGM_POOL[st].push(url);
+  }
+}
 
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD_SEC = 0.1;
@@ -49,9 +46,10 @@ export class BeatEngine {
   private marioKartLoading: Promise<void> | null = null;
   private marioKartAudio: HTMLAudioElement | null = null;
 
-  // Stage 1-8 real MP3 BGM cache & active loop source
-  private bgmBuffers = new Map<number, AudioBuffer>();
-  private bgmLoadingStage = new Set<number>();
+  // Stage 1-16 real MP3 BGM cache & random track selector
+  private bgmBuffersByUrl = new Map<string, AudioBuffer>();
+  private bgmLoadingUrls = new Set<string>();
+  private selectedStageUrl = new Map<number, string>();
   private activeBgmSource: AudioBufferSourceNode | null = null;
   private activeBgmStage = 0;
 
@@ -280,35 +278,37 @@ export class BeatEngine {
     this.bpm = cfg.bpm;
     this.beatsPerWall = cfg.beatsPerWall;
 
-    // Preload real MP3 BGM for Stages 1-8 on demand
-    if (STAGE_BGM_URLS[cfg.stage]) {
-      void this.preloadStageBgm(cfg.stage);
+    // Pick a random track from this stage's pool (e.g. stageX_a.mp3 / stageX_b.mp3)
+    const pool = STAGE_BGM_POOL[cfg.stage];
+    if (pool && pool.length > 0) {
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      this.selectedStageUrl.set(cfg.stage, picked);
+      void this.preloadStageBgmUrl(cfg.stage, picked);
     }
     if (this.isPlaying && prevStage !== cfg.stage) {
       this.syncStageBgmPlayback();
     }
   }
 
-  private async preloadStageBgm(stage: number): Promise<void> {
-    const url = STAGE_BGM_URLS[stage];
-    if (!url || !this.ctx || this.bgmBuffers.has(stage) || this.bgmLoadingStage.has(stage)) {
+  private async preloadStageBgmUrl(stage: number, url: string): Promise<void> {
+    if (!url || !this.ctx || this.bgmBuffersByUrl.has(url) || this.bgmLoadingUrls.has(url)) {
       return;
     }
-    this.bgmLoadingStage.add(stage);
+    this.bgmLoadingUrls.add(url);
     try {
       const resp = await fetch(url);
       const arr = await resp.arrayBuffer();
       if (this.ctx) {
         const buf = await this.ctx.decodeAudioData(arr);
-        this.bgmBuffers.set(stage, buf);
-        if (this.isPlaying && this.stage === stage) {
+        this.bgmBuffersByUrl.set(url, buf);
+        if (this.isPlaying && this.stage === stage && this.selectedStageUrl.get(stage) === url) {
           this.syncStageBgmPlayback();
         }
       }
     } catch {
       // Fall back to synthesized BGM if fetch/decode fails
     } finally {
-      this.bgmLoadingStage.delete(stage);
+      this.bgmLoadingUrls.delete(url);
     }
   }
 
@@ -327,7 +327,8 @@ export class BeatEngine {
 
   private syncStageBgmPlayback(): void {
     if (!this.ctx || !this.bgmFilter || !this.isPlaying) return;
-    const buf = this.bgmBuffers.get(this.stage);
+    const url = this.selectedStageUrl.get(this.stage);
+    const buf = url ? this.bgmBuffersByUrl.get(url) : undefined;
     if (!buf) {
       this.stopStageBgmSource();
       return;
@@ -355,8 +356,11 @@ export class BeatEngine {
 
   public async startMusic(): Promise<void> {
     const ctx = await this.ensureContext();
-    if (STAGE_BGM_URLS[this.stage]) {
-      void this.preloadStageBgm(this.stage);
+    const pool = STAGE_BGM_POOL[this.stage];
+    if (pool && pool.length > 0) {
+      const url = this.selectedStageUrl.get(this.stage) ?? pool[Math.floor(Math.random() * pool.length)];
+      this.selectedStageUrl.set(this.stage, url);
+      void this.preloadStageBgmUrl(this.stage, url);
     }
     if (this.isPlaying) return;
     this.isPlaying = true;
