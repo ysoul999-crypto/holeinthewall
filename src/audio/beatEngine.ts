@@ -875,7 +875,11 @@ export class BeatEngine {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    if (kind === 'red_decoy') {
+    if (kind === 'bomb_trap') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+    } else if (kind === 'red_decoy') {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(180, now);
       osc.frequency.linearRampToValueAtTime(110, now + 0.18);

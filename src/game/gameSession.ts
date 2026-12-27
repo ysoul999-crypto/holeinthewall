@@ -114,9 +114,9 @@ function computeRank(avgFitRate: number): RankGrade {
 }
 
 const SABOTAGE_LABELS: Record<SabotageType, string> = {
-  speed_surge: '⚡ 牆速暴衝！',
+  smoke_screen: '🌫️ 煙霧干擾！',
+  bomb_attack: '💣 炸彈陷阱！',
   mirror_hole: '🪞 洞口左右鏡像！',
-  short_preview: '👁️ NEXT 預覽縮短！',
   tight_threshold: '🎯 判定門檻提高！',
 };
 
@@ -273,11 +273,7 @@ export class GameSession {
     this.renderer.prepareWallTexture(q, this.stageCfg, q.mirrored);
     this.wallSolidMask = rasterizeWallMask(q.shapes, this.currentStage <= 4 ? 3.0 : 2.5);
 
-    // Check speed surge sabotage
-    const speedSab = this.activeSabotages.find((s) => s.type === 'speed_surge');
-    const speedMult = speedSab ? 1.24 + (this.currentStage >= 8 ? 0.1 : 0) : 1.0;
-
-    beatEngine.startWallCycle(this.stageCfg.beatsPerWall, speedMult);
+    beatEngine.startWallCycle(this.stageCfg.beatsPerWall, 1.0);
     this.spawnOrbsForWall();
 
     // Host & Stage Intro announcer
@@ -321,6 +317,29 @@ export class GameSession {
 
   private spawnOrbsForWall(): void {
     this.orbs = [];
+
+    // Spawn Bomb Traps on victim's side if bomb_attack sabotage is active (works on any stage!)
+    if (this.isVersus) {
+      for (const side of ['p1', 'p2'] as const) {
+        const hasBomb = this.activeSabotages.some((s) => s.target === side && s.type === 'bomb_attack');
+        if (!hasBomb) continue;
+        for (let i = 0; i < 2; i++) {
+          const nx = side === 'p1' ? 0.10 + Math.random() * 0.28 : 0.62 + Math.random() * 0.28;
+          const ny = 0.26 + Math.random() * 0.46;
+          this.orbs.push({
+            id: `bomb_${side}_${Date.now()}_${i}`,
+            kind: 'bomb_trap',
+            nx,
+            ny,
+            nr: 0.082,
+            spawnScale: 0.26 + i * 0.12,
+            expireScale: 0.90,
+            hit: false,
+          });
+        }
+      }
+    }
+
     if (this.currentStage < this.settings.orbStartStage) return;
 
     const count = Math.random() < 0.55 ? 2 : 1;
@@ -510,6 +529,21 @@ export class GameSession {
         subLabel,
       );
 
+      if (this.isVersus && this.activeSabotages.length > 0) {
+        for (const side of ['p1', 'p2'] as const) {
+          const labels = Array.from(
+            new Set(
+              this.activeSabotages
+                .filter((s) => s.target === side)
+                .map((s) => SABOTAGE_LABELS[s.type]),
+            ),
+          );
+          if (labels.length > 0) {
+            this.renderer.renderVictimSabotageWarning(ctx, canvasW, canvasH, side, labels, nowMs);
+          }
+        }
+      }
+
       if (this.countdownAudioDone || this.countdownTimer >= this.countdownDurationMs + 300) {
         this.startNextWall();
       }
@@ -549,8 +583,8 @@ export class GameSession {
         }
       }
 
-      // Check Orb hits while scale in [0.25, 0.80]
-      if (scale >= 0.25 && scale <= 0.82 && this.orbs.length > 0) {
+      // Check Orb & Bomb hits while scale in [0.25, 0.92]
+      if (scale >= 0.25 && scale <= 0.92 && this.orbs.length > 0) {
         const hits = checkOrbHits(playerMask, this.orbs, scale, nowMs);
         for (const orb of hits) {
           this.handleOrbHit(orb, canvasW, canvasH, nowMs);
@@ -570,8 +604,22 @@ export class GameSession {
         this.isDuo,
       );
 
-      // Render active orbs in front of approaching wall
+      // Render active orbs & bomb traps in front of approaching wall
       this.renderer.renderOrbs(ctx, canvasW, canvasH, this.orbs, scale, nowMs);
+
+      // Render Duo Versus smoke_screen & Chinese victim attack warning
+      if (this.isVersus && this.activeSabotages.length > 0) {
+        for (const side of ['p1', 'p2'] as const) {
+          const sideSabs = this.activeSabotages.filter((s) => s.target === side);
+          if (sideSabs.some((s) => s.type === 'smoke_screen')) {
+            this.renderer.renderSmokeScreen(ctx, canvasW, canvasH, side, nowMs, scale);
+          }
+          if (scale < 0.62 && sideSabs.length > 0) {
+            const labels = Array.from(new Set(sideSabs.map((s) => SABOTAGE_LABELS[s.type])));
+            this.renderer.renderVictimSabotageWarning(ctx, canvasW, canvasH, side, labels, nowMs);
+          }
+        }
+      }
 
       // Judge at the exact moment the wall bottom touches the bottom of the screen
       if (isAtImpact) {
@@ -624,7 +672,6 @@ export class GameSession {
     // Update NEXT preview thumbnail
     if (nextCanvas) {
       const nextQ = this.deck[this.questionIdx + 1] ?? null;
-      const shortPreviewSab = this.activeSabotages.some((s) => s.type === 'short_preview');
       const { scale } = beatEngine.getWallProgress();
 
       // Trigger background audience cheering or urgent reaction mid-wall (scale ~ 0.48..0.68)
@@ -655,10 +702,9 @@ export class GameSession {
           });
         }
       }
-      const hidePreview = shortPreviewSab && scale < 0.65;
       this.renderer.renderNextPreview(
         nextCanvas,
-        hidePreview ? null : nextQ,
+        nextQ,
         this.stageCfg.accentColor,
       );
     }
@@ -750,6 +796,20 @@ export class GameSession {
         text: `⚡ ${hitByP1 ? 'P1' : 'P2'} 觸碰干擾球命中對手！`,
         untilMs: nowMs + 1500,
       };
+    } else if (orb.kind === 'bomb_trap') {
+      const hitByP1 = orb.nx < 0.5;
+      const victim = this.isVersus && this.p2 ? (hitByP1 ? this.p1 : this.p2) : this.p1;
+      const victimLabel = this.isVersus && this.p2 ? (hitByP1 ? 'P1' : 'P2') : '玩家';
+      victim.hp = Math.max(0, victim.hp - 15);
+      victim.combo = 0;
+      this.screenShakeUntilMs = nowMs + 420;
+      this.renderer.spawnShockwave(px, py, Math.min(canvasW, canvasH) * 0.34, '#ef4444');
+      this.renderer.spawnParticles(px, py, 28, ['#ef4444', '#f97316', '#fde047', '#1e293b'], 9, 'star');
+      beatEngine.playJudgmentSfx('MISS', 0);
+      this.orbBanner = { text: `💥 ${victimLabel} 誤觸炸彈！-15 HP`, untilMs: nowMs + 1600 };
+      if (victim.hp <= 0) {
+        this.finishSession();
+      }
     } else if (orb.kind === 'red_decoy') {
       if (this.isVersus && this.p2) {
         const hitByP1 = orb.nx < 0.5;
@@ -772,7 +832,7 @@ export class GameSession {
     _canvasH: number,
     nowMs: number,
   ): void {
-    const types: SabotageType[] = ['speed_surge', 'mirror_hole', 'short_preview', 'tight_threshold'];
+    const types: SabotageType[] = ['smoke_screen', 'bomb_attack', 'mirror_hole', 'tight_threshold'];
     const type = types[Math.floor(Math.random() * types.length)];
     attacker.sabotageHits += 1;
     beatEngine.triggerSabotageSweep();
@@ -1143,8 +1203,6 @@ export class GameSession {
 
   private emitHudSnapshot(nowMs: number): void {
     const step = Math.min(2, Math.floor(this.countdownTimer / 1000));
-    const shortPreviewSab = this.activeSabotages.some((s) => s.type === 'short_preview');
-    const { scale } = beatEngine.getWallProgress();
 
     this.onHudUpdate({
       phase: this.phase,
@@ -1154,7 +1212,7 @@ export class GameSession {
       totalQuestions: this.isChallenge ? Infinity : this.deck.length,
       currentQuestion: this.deck[this.questionIdx] ?? null,
       nextQuestion: this.deck[this.questionIdx + 1] ?? null,
-      hideNextPreview: shortPreviewSab && scale < 0.65,
+      hideNextPreview: false,
       p1: { ...this.p1 },
       p2: this.p2 ? { ...this.p2 } : null,
       activeSabotages: [...this.activeSabotages],

@@ -13,7 +13,7 @@ export type JudgmentGrade = 'PERFECT' | 'GREAT' | 'GOOD' | 'MISS';
 
 export type RankGrade = 'S' | 'A' | 'B' | 'C';
 
-export type SabotageType = 'speed_surge' | 'mirror_hole' | 'short_preview' | 'tight_threshold';
+export type SabotageType = 'smoke_screen' | 'bomb_attack' | 'mirror_hole' | 'tight_threshold';
 
 export interface ActiveSabotage {
   target: 'p1' | 'p2';
@@ -23,7 +23,7 @@ export interface ActiveSabotage {
   intensity: number; // 1.0 - 1.5 based on stage
 }
 
-export type OrbKind = 'gold_bonus' | 'green_shield' | 'purple_sabotage' | 'red_decoy';
+export type OrbKind = 'gold_bonus' | 'green_shield' | 'purple_sabotage' | 'red_decoy' | 'bomb_trap';
 
 export interface OrbItem {
   id: string;

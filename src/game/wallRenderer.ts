@@ -635,35 +635,125 @@ export class WallRenderer {
         coreColor = '#ef4444';
         glowColor = 'rgba(239, 68, 68, 0.7)';
         icon = '✕';
+      } else if (orb.kind === 'bomb_trap') {
+        coreColor = '#1e293b';
+        glowColor = 'rgba(239, 68, 68, 0.9)';
+        icon = '💣';
       }
 
-      const pulse = 1 + 0.08 * Math.sin(nowMs * 0.012);
+      const pulse = 1 + (orb.kind === 'bomb_trap' ? 0.12 * Math.sin(nowMs * 0.022) : 0.08 * Math.sin(nowMs * 0.012));
 
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, y, r * (1.1 + lifeRatio * 0.55), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifeRatio);
-      ctx.strokeStyle = coreColor;
+      ctx.strokeStyle = orb.kind === 'bomb_trap' ? '#ef4444' : coreColor;
       ctx.lineWidth = 4;
       ctx.stroke();
 
       ctx.shadowColor = glowColor;
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = orb.kind === 'bomb_trap' ? 24 : 18;
       ctx.beginPath();
       ctx.arc(x, y, r * pulse, 0, Math.PI * 2);
       ctx.fillStyle = coreColor;
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = orb.kind === 'bomb_trap' ? '#ef4444' : '#ffffff';
       ctx.stroke();
 
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `900 ${Math.round(r * 0.75)}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.fillStyle = orb.kind === 'bomb_trap' ? '#ffffff' : '#0f172a';
+      ctx.font = `900 ${Math.round(r * (orb.kind === 'bomb_trap' ? 0.95 : 0.75))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(icon, x, y + 1);
       ctx.restore();
     }
+  }
+
+  /**
+   * Renders billowing smoke over the victim's half of the screen during Duo Versus smoke_screen attack.
+   */
+  public renderSmokeScreen(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    targetSide: 'p1' | 'p2',
+    nowMs: number,
+    wallScale: number,
+  ): void {
+    const xStart = targetSide === 'p1' ? 0 : canvasW * 0.5;
+    const halfW = canvasW * 0.5;
+    // Thickest while wall approaches (0.20..0.76), then gently clears near 0.92 so victim has a split-second reaction
+    const fadeOut = wallScale > 0.76 ? Math.max(0.28, 1 - (wallScale - 0.76) / 0.24) : 1.0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(xStart, 0, halfW, canvasH);
+    ctx.clip();
+
+    ctx.fillStyle = `rgba(15, 23, 42, ${0.42 * fadeOut})`;
+    ctx.fillRect(xStart, 0, halfW, canvasH);
+
+    // Layered drifting smoke clouds
+    for (let i = 0; i < 14; i++) {
+      const t = nowMs * 0.0009 + i * 1.37;
+      const px = xStart + ((i * 0.19 + Math.sin(t * 0.9 + i) * 0.12 + 1) % 1) * halfW;
+      const py = ((i * 0.14 + Math.cos(t * 0.7 + i * 0.8) * 0.10 + 1) % 0.82) * canvasH + canvasH * 0.08;
+      const radius = canvasH * (0.16 + (i % 3) * 0.055) * (0.92 + 0.08 * Math.sin(t * 2));
+      const g = ctx.createRadialGradient(px, py, radius * 0.1, px, py, radius);
+      g.addColorStop(0, `rgba(203, 213, 225, ${0.72 * fadeOut})`);
+      g.addColorStop(0.55, `rgba(148, 163, 184, ${0.52 * fadeOut})`);
+      g.addColorStop(1, 'rgba(71, 85, 105, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Shows a bold Chinese warning on the victim's half of the screen so they know what attack is coming.
+   */
+  public renderVictimSabotageWarning(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    targetSide: 'p1' | 'p2',
+    attackLabels: string[],
+    nowMs: number,
+  ): void {
+    if (attackLabels.length === 0) return;
+    const cx = targetSide === 'p1' ? canvasW * 0.25 : canvasW * 0.75;
+    const topY = canvasH * 0.18;
+    const pulse = 0.88 + 0.12 * Math.sin(nowMs * 0.015);
+    const boxW = Math.min(canvasW * 0.42, 340);
+    const boxH = 38 + attackLabels.length * 24;
+
+    ctx.save();
+    ctx.translate(cx, topY);
+    ctx.scale(pulse, pulse);
+
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.88)';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-boxW / 2, 0, boxW, boxH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 14px system-ui, "Noto Sans TC", sans-serif';
+    ctx.fillText(`⚠️ ${targetSide.toUpperCase()} 即將遭受攻擊`, 0, 18);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 18px system-ui, "Noto Sans TC", sans-serif';
+    attackLabels.forEach((lbl, idx) => {
+      ctx.fillText(lbl, 0, 42 + idx * 24);
+    });
+    ctx.restore();
   }
 
   public spawnShockwave(x: number, y: number, maxRadius: number, color: string): void {
