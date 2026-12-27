@@ -10,6 +10,7 @@ import { STAGE_CONFIGS, TOTAL_STAGES, getStageConfig } from './levels';
 import { beatEngine } from './audio/beatEngine';
 import { visionSegmenter } from './vision/segmenter';
 import { GameSession, HudSnapshot, getComboMultiplier } from './game/gameSession';
+import type { PoseSnapshot } from './game/poseSnapshots';
 import { getUnlockedStage, loadSettings, saveSettings } from './storage/settings';
 import {
   clearLeaderboard,
@@ -31,6 +32,8 @@ let rafId: number | null = null;
 let lastResult: GameSessionResult | null = null;
 let cameraInitStarted = false;
 let clearConfirmStep = 0;
+let activeStageShowcaseCleanup: (() => void) | null = null;
+let activeResultShowcaseCleanup: (() => void) | null = null;
 
 // Leaderboard UI state
 let lbTab: FullGameMode = 'solo-challenge';
@@ -142,6 +145,7 @@ function buildShell(): void {
           </div>
 
           <div id="judgment-center" class="judgment-center"></div>
+          <div id="stage-funny-dock" class="stage-funny-dock hidden"></div>
 
           <div class="hud-bottom">
             <div></div>
@@ -544,6 +548,10 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
 }
 
 function stopActiveGame(): void {
+  if (activeStageShowcaseCleanup) {
+    activeStageShowcaseCleanup();
+    activeStageShowcaseCleanup = null;
+  }
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
     rafId = null;
@@ -552,6 +560,143 @@ function stopActiveGame(): void {
     activeSession.dispose();
     activeSession = null;
   }
+}
+
+function openFunnyLightbox(snap: PoseSnapshot): void {
+  const existing = document.querySelector('.funny-lightbox');
+  if (existing) existing.remove();
+  const lb = document.createElement('div');
+  lb.className = 'funny-lightbox';
+  lb.innerHTML = `
+    <div class="funny-lightbox-card">
+      <img src="${snap.dataUrl}" alt="${snap.poseName}" />
+      <div class="polaroid-stack-footer">
+        <span class="polaroid-stack-badge">${snap.funnyBadge}</span>
+        <span class="polaroid-stack-meta">${snap.poseName} ・ ${snap.grade} (${snap.fitRate.toFixed(0)}%)</span>
+      </div>
+      <div style="text-align:center;font-size:12px;color:#64748b;font-weight:700;">點擊任意處關閉</div>
+    </div>
+  `;
+  lb.addEventListener('click', () => lb.remove());
+  document.body.appendChild(lb);
+}
+
+function mountFunnyShowcase(
+  stackHost: HTMLElement,
+  dockHost: HTMLElement,
+  snaps: PoseSnapshot[],
+  options: { compact?: boolean; title: string },
+): () => void {
+  if (snaps.length === 0) {
+    stackHost.innerHTML = '';
+    dockHost.innerHTML = '';
+    dockHost.classList.add('hidden');
+    return () => {};
+  }
+
+  const tilts = ['-3deg', '2.5deg', '-2deg', '3deg', '-1.5deg'];
+  let timerId: number | null = null;
+  let currentIdx = 0;
+  let disposed = false;
+
+  const showDock = () => {
+    if (disposed) return;
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    stackHost.innerHTML = '';
+    dockHost.classList.remove('hidden');
+    dockHost.innerHTML = `
+      <div class="funny-bottom-dock">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:900;color:#f472b6;">${options.title}</span>
+          <span style="font-size:11px;color:#cbd5e1;font-weight:700;">👆 點擊任一張照片可放大重看</span>
+        </div>
+        <div class="funny-gallery-grid">
+          ${snaps
+            .map(
+              (s, idx) => `
+            <div class="polaroid-card" data-snap-idx="${idx}" style="--tilt:${tilts[idx % tilts.length]};">
+              <img src="${s.dataUrl}" alt="${s.poseName}" />
+              <div class="polaroid-badge">#${idx + 1} ${s.funnyBadge}</div>
+              <div class="polaroid-meta"><span>${s.poseName}</span><span>${s.grade}</span></div>
+            </div>
+          `,
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+    dockHost.querySelectorAll<HTMLElement>('.polaroid-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const idx = Number(card.dataset.snapIdx ?? '0');
+        if (snaps[idx]) openFunnyLightbox(snaps[idx]);
+      });
+    });
+  };
+
+  const renderStackAt = (idx: number) => {
+    if (disposed) return;
+    const cardsHtml = snaps
+      .slice(0, idx + 1)
+      .map(
+        (s, i) => `
+        <div class="polaroid-stack-card" style="--tilt:${tilts[i % tilts.length]};z-index:${i + 1};${i < idx ? 'animation:none;' : ''}">
+          <img src="${s.dataUrl}" alt="${s.poseName}" />
+          <div class="polaroid-stack-footer">
+            <span class="polaroid-stack-badge">#${i + 1} ${s.funnyBadge}</span>
+            <span class="polaroid-stack-meta">${s.poseName} ・ ${s.grade} (${s.fitRate.toFixed(0)}%)</span>
+          </div>
+        </div>
+      `,
+      )
+      .join('');
+
+    stackHost.innerHTML = `
+      <div class="funny-showcase-wrap">
+        <div class="funny-showcase-header">
+          <span>${options.title}（第 ${idx + 1} / ${snaps.length} 張）</span>
+          <button type="button" class="funny-skip-btn" data-skip-stack>全部展開 ⏭</button>
+        </div>
+        <div class="polaroid-stack-stage ${options.compact ? 'compact' : ''}">
+          ${cardsHtml}
+        </div>
+        <div class="polaroid-timer-track">
+          <div class="polaroid-timer-fill"></div>
+        </div>
+      </div>
+    `;
+
+    stackHost.querySelector('[data-skip-stack]')?.addEventListener('click', () => {
+      showDock();
+    });
+
+    timerId = window.setTimeout(() => {
+      if (disposed) return;
+      if (currentIdx + 1 < snaps.length) {
+        currentIdx += 1;
+        renderStackAt(currentIdx);
+      } else {
+        showDock();
+      }
+    }, 3000);
+  };
+
+  dockHost.classList.add('hidden');
+  dockHost.innerHTML = '';
+  renderStackAt(0);
+
+  return () => {
+    disposed = true;
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    stackHost.innerHTML = '';
+    dockHost.innerHTML = '';
+    dockHost.classList.add('hidden');
+  };
 }
 
 function renderHud(snap: HudSnapshot): void {
@@ -651,38 +796,35 @@ function renderHud(snap: HudSnapshot): void {
 
   if (nextJudgeKey !== lastJudgeRenderKey) {
     lastJudgeRenderKey = nextJudgeKey;
+    if (activeStageShowcaseCleanup) {
+      activeStageShowcaseCleanup();
+      activeStageShowcaseCleanup = null;
+    }
+    const stageDockEl = document.getElementById('stage-funny-dock');
+    if (stageDockEl && snap.phase !== 'stage_break') {
+      stageDockEl.classList.add('hidden');
+      stageDockEl.innerHTML = '';
+    }
+
     if (snap.phase === 'stage_break') {
       const snaps = snap.stageTopSnapshots;
-      const tilts = ['-3deg', '2.5deg', '-2deg', '3deg', '-1.5deg'];
-      const galleryHtml =
-        snaps.length > 0
-          ? `<div class="funny-gallery-wrap" style="margin-top:10px;max-width:700px;">
-              <div style="font-size:13px;font-weight:900;color:#f472b6;">📸 本關最爆笑 Top ${snaps.length} 瞬間</div>
-              <div class="funny-gallery-grid">
-                ${snaps
-                  .map(
-                    (s, idx) => `
-                  <div class="polaroid-card" style="--tilt:${tilts[idx % tilts.length]};--delay:${idx * 0.08}s;">
-                    <img src="${s.dataUrl}" alt="${s.poseName}" />
-                    <div class="polaroid-badge">#${idx + 1} ${s.funnyBadge}</div>
-                    <div class="polaroid-meta"><span>${s.poseName}</span><span>${s.grade}</span></div>
-                  </div>
-                `,
-                  )
-                  .join('')}
-              </div>
-            </div>`
-          : '';
       judgeEl.innerHTML = `
         <div style="display:flex;flex-direction:column;align-items:center;">
-          <div class="hud-box" style="padding:12px 22px;border-color:var(--gold);background:rgba(15,23,42,0.92);">
-            <div style="font-size:18px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
-            <div style="font-size:24px;font-weight:900;color:var(--gold);margin-top:2px;">即將進入 ${snap.stageCfg.title}</div>
+          <div class="hud-box" style="padding:10px 20px;border-color:var(--gold);background:rgba(15,23,42,0.92);">
+            <div style="font-size:17px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
+            <div style="font-size:22px;font-weight:900;color:var(--gold);margin-top:2px;">即將進入 ${snap.stageCfg.title}</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">將手伸向右側圓框保持碰觸 3 秒即可進入下一關</div>
           </div>
-          ${galleryHtml}
+          <div id="stage-funny-stack"></div>
         </div>
       `;
+      const stackHost = document.getElementById('stage-funny-stack');
+      if (stackHost && stageDockEl && snaps.length > 0) {
+        activeStageShowcaseCleanup = mountFunnyShowcase(stackHost, stageDockEl, snaps, {
+          compact: true,
+          title: `📸 本關最爆笑 Top ${snaps.length} 瞬間`,
+        });
+      }
     } else if (snap.phase === 'wall_countdown') {
       judgeEl.innerHTML = '';
     } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < 1100) {
@@ -729,6 +871,10 @@ function renderHud(snap: HudSnapshot): void {
 }
 
 function renderResultsModal(res: GameSessionResult): void {
+  if (activeResultShowcaseCleanup) {
+    activeResultShowcaseCleanup();
+    activeResultShowcaseCleanup = null;
+  }
   const modal = document.getElementById('results-modal')!;
   const isDuo = res.mode.startsWith('duo-');
   const defaultName = isDuo ? settings.lastDuoName : settings.lastSoloName;
@@ -776,23 +922,7 @@ function renderResultsModal(res: GameSessionResult): void {
 
     ${
       res.topSnapshots && res.topSnapshots.length > 0
-        ? `<div class="funny-gallery-wrap">
-            <div style="font-size:14px;font-weight:900;color:#f472b6;">🎬 本場最爆笑 Top ${res.topSnapshots.length} 姿勢精選</div>
-            <div class="funny-gallery-grid">
-              ${res.topSnapshots
-                .map((s, idx) => {
-                  const tilts = ['-3deg', '2.5deg', '-2deg', '3deg', '-1.5deg'];
-                  return `
-                    <div class="polaroid-card" style="--tilt:${tilts[idx % tilts.length]};--delay:${idx * 0.09}s;">
-                      <img src="${s.dataUrl}" alt="${s.poseName}" />
-                      <div class="polaroid-badge">#${idx + 1} ${s.funnyBadge}</div>
-                      <div class="polaroid-meta"><span>${s.poseName}</span><span>${s.grade}</span></div>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>
-          </div>`
+        ? `<div id="result-funny-stack"></div>`
         : ''
     }
 
@@ -804,7 +934,7 @@ function renderResultsModal(res: GameSessionResult): void {
       <button id="btn-save-score" class="btn-primary" style="padding:9px 18px;font-size:14px;">💾 儲存至排行榜</button>
     </div>
 
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:auto;">
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
       <button id="btn-res-home" class="btn-secondary">🏠 回首頁</button>
       <button id="btn-res-retry" class="btn-secondary">🔄 再玩一次</button>
       ${
@@ -813,9 +943,26 @@ function renderResultsModal(res: GameSessionResult): void {
           : ''
       }
     </div>
+
+    ${
+      res.topSnapshots && res.topSnapshots.length > 0
+        ? `<div id="result-funny-dock" class="hidden" style="margin-top:auto;"></div>`
+        : ''
+    }
   `;
 
   modal.classList.remove('hidden');
+
+  if (res.topSnapshots && res.topSnapshots.length > 0) {
+    const stackHost = document.getElementById('result-funny-stack');
+    const dockHost = document.getElementById('result-funny-dock');
+    if (stackHost && dockHost) {
+      activeResultShowcaseCleanup = mountFunnyShowcase(stackHost, dockHost, res.topSnapshots, {
+        compact: false,
+        title: `🎬 本場最爆笑 Top ${res.topSnapshots.length} 姿勢精選`,
+      });
+    }
+  }
 
   document.getElementById('btn-save-score')!.addEventListener('click', (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
@@ -834,8 +981,16 @@ function renderResultsModal(res: GameSessionResult): void {
     }
   });
 
-  document.getElementById('btn-res-home')!.addEventListener('click', () => {
+  const closeResultsModal = () => {
+    if (activeResultShowcaseCleanup) {
+      activeResultShowcaseCleanup();
+      activeResultShowcaseCleanup = null;
+    }
     modal.classList.add('hidden');
+  };
+
+  document.getElementById('btn-res-home')!.addEventListener('click', () => {
+    closeResultsModal();
     document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
     document.getElementById('setup-screen')!.classList.add('hidden');
@@ -844,7 +999,7 @@ function renderResultsModal(res: GameSessionResult): void {
   });
 
   document.getElementById('btn-res-retry')!.addEventListener('click', () => {
-    modal.classList.add('hidden');
+    closeResultsModal();
     void startGameFlow(visionSegmenter.isDemoMode());
   });
 
@@ -852,7 +1007,7 @@ function renderResultsModal(res: GameSessionResult): void {
   if (nextBtn && lastResult?.unlockedNextStage) {
     nextBtn.addEventListener('click', () => {
       selectedStage = lastResult!.unlockedNextStage!;
-      modal.classList.add('hidden');
+      closeResultsModal();
       void startGameFlow(visionSegmenter.isDemoMode());
     });
   }

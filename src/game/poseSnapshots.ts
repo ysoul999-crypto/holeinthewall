@@ -11,8 +11,8 @@ export interface PoseSnapshot {
 }
 
 const snapCanvas = document.createElement('canvas');
-snapCanvas.width = 320;
-snapCanvas.height = 180;
+snapCanvas.width = 640;
+snapCanvas.height = 360;
 const snapCtx = snapCanvas.getContext('2d')!;
 
 /**
