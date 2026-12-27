@@ -267,10 +267,16 @@ export class WallRenderer {
 
   private getRunwayGeometry(canvasW: number, canvasH: number, isDuo: boolean) {
     const cx = canvasW * 0.5;
-    const trackTopY = canvasH * 0.36;
+    const halfTopRatio = isDuo ? 0.17 : 0.14;
+    const railLeftTopX = cx - canvasW * halfTopRatio;
+    const railRightTopX = cx + canvasW * halfTopRatio;
+    const topWallH = (railRightTopX - railLeftTopX) * (9 / 16);
+    // Ensure the far-end wall + truss gate sit completely inside the screen below top HUD (~14% H)
+    const trackTopY = Math.min(
+      canvasH * 0.58,
+      Math.max(canvasH * 0.48, topWallH + canvasH * 0.14),
+    );
     const frontFloorY = canvasH;
-    const railLeftTopX = cx - canvasW * (isDuo ? 0.22 : 0.16);
-    const railRightTopX = cx + canvasW * (isDuo ? 0.22 : 0.16);
     const railLeftBotX = 0;
     const railRightBotX = canvasW;
     return { cx, trackTopY, frontFloorY, railLeftTopX, railRightTopX, railLeftBotX, railRightBotX };
@@ -779,31 +785,33 @@ export class WallRenderer {
     subStageLabel: string,
   ): void {
     const cx = canvasW * 0.5;
-    const cy = canvasH * 0.52;
+    // Place countdown over the lower runway so the far-away wall & hole silhouette remain 100% visible
+    const cy = canvasH * 0.72;
 
-    // Smooth spring-bounce ease-out zoom from far (0.28) to near (1.42)
+    // Smooth spring-bounce ease-out zoom from far (0.28) to near (1.18)
     const p = Math.min(1, digitProgress);
     const eased = p < 0.7 ? (1 - Math.pow(1 - p / 0.7, 2.5)) * 1.08 : 1.08 - ((p - 0.7) / 0.3) * 0.08;
-    const zoomScale = 0.28 + eased * 1.12;
+    const zoomScale = 0.28 + eased * 0.90;
     const alpha = digitProgress > 0.85 ? Math.max(0.15, (1 - digitProgress) / 0.15) : 1.0;
 
     ctx.save();
-    // Clean large (question / 10) header banner
+    // Clean large (question / 10) header banner near top edge, above the far wall
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 3;
-    const bannerW = 240;
-    const bannerH = 60;
+    const bannerW = 210;
+    const bannerH = 44;
+    const bannerY = Math.max(8, canvasH * 0.03);
     ctx.beginPath();
-    ctx.roundRect(cx - bannerW / 2, canvasH * 0.11, bannerW, bannerH, 16);
+    ctx.roundRect(cx - bannerW / 2, bannerY, bannerW, bannerH, 14);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#fde047';
-    ctx.font = '900 36px "Russo One", "Chakra Petch", monospace';
+    ctx.font = '900 28px "Russo One", "Chakra Petch", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(subStageLabel, cx, canvasH * 0.11 + bannerH / 2);
+    ctx.fillText(subStageLabel, cx, bannerY + bannerH / 2);
 
     // Giant zooming 3 - 2 - 1 digit from far to near!
     ctx.translate(cx, cy);
@@ -811,10 +819,10 @@ export class WallRenderer {
     ctx.globalAlpha = alpha;
 
     ctx.shadowColor = 'rgba(251, 191, 36, 0.95)';
-    ctx.shadowBlur = 32;
-    ctx.lineWidth = 12;
+    ctx.shadowBlur = 28;
+    ctx.lineWidth = 10;
     ctx.strokeStyle = '#090e1a';
-    ctx.font = '900 175px "Russo One", "Chakra Petch", monospace';
+    ctx.font = '900 132px "Russo One", "Chakra Petch", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.strokeText(digitText, 0, 0);
