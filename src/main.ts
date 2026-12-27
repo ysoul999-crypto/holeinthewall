@@ -567,6 +567,33 @@ function stopActiveGame(): void {
   }
 }
 
+async function savePoseSnapshot(snap: PoseSnapshot, btn: HTMLButtonElement): Promise<void> {
+  const safePose = snap.poseName.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, '_');
+  const filename = `hole-in-the-wall_${safePose}_${Date.now()}.jpg`;
+  try {
+    const res = await fetch(snap.dataUrl);
+    const blob = await res.blob();
+    const file = new File([blob], filename, { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: `Hole in the Wall - ${snap.poseName}`,
+      });
+      btn.textContent = '✅ 已開啟分享 / 儲存';
+      return;
+    }
+  } catch (err) {
+    if ((err as Error)?.name === 'AbortError') return;
+  }
+  const a = document.createElement('a');
+  a.href = snap.dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  btn.textContent = '✅ 已下載照片';
+}
+
 function openFunnyLightbox(snap: PoseSnapshot): void {
   const existing = document.querySelector('.funny-lightbox');
   if (existing) existing.remove();
@@ -579,9 +606,18 @@ function openFunnyLightbox(snap: PoseSnapshot): void {
         <span class="polaroid-stack-badge">${snap.funnyBadge}</span>
         <span class="polaroid-stack-meta">${snap.poseName} ・ ${snap.grade} (${snap.fitRate.toFixed(0)}%)</span>
       </div>
-      <div style="text-align:center;font-size:12px;color:#64748b;font-weight:700;">點擊任意處關閉</div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:2px;">
+        <button type="button" class="btn-primary" data-save-snap style="padding:7px 16px;font-size:13px;">💾 儲存照片</button>
+        <button type="button" class="btn-secondary" data-close-lb style="padding:7px 16px;font-size:13px;">✖ 關閉</button>
+      </div>
     </div>
   `;
+  const card = lb.querySelector('.funny-lightbox-card')!;
+  card.addEventListener('click', (e) => e.stopPropagation());
+  lb.querySelector('[data-save-snap]')!.addEventListener('click', (e) => {
+    void savePoseSnapshot(snap, e.currentTarget as HTMLButtonElement);
+  });
+  lb.querySelector('[data-close-lb]')!.addEventListener('click', () => lb.remove());
   lb.addEventListener('click', () => lb.remove());
   document.body.appendChild(lb);
 }
