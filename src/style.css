@@ -667,6 +667,49 @@ body.is-playing .top-right-controls {
   animation: springPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+.ddr-combo {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+  animation: springPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.03s both;
+}
+
+.ddr-num {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(44px, 6.5vw, 78px);
+  line-height: 1;
+  color: #ffffff;
+  -webkit-text-stroke: 3.5px #090e1a;
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 #090e1a, 0 0 22px rgba(56, 189, 248, 0.85);
+}
+
+.ddr-combo.fever .ddr-num {
+  color: #fef08a;
+  text-shadow: 0 5px 0 #78350f, 0 0 30px rgba(251, 191, 36, 0.95);
+}
+
+.ddr-label {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: clamp(20px, 2.8vw, 32px);
+  color: #e2e8f0;
+  -webkit-text-stroke: 2px #090e1a;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #090e1a;
+}
+
+.ddr-mult {
+  font-family: var(--mono);
+  font-size: clamp(16px, 2vw, 22px);
+  color: #38bdf8;
+  -webkit-text-stroke: 1.5px #090e1a;
+  paint-order: stroke fill;
+}
+
 .combo-callout {
   margin-top: 6px;
   font-family: var(--display);

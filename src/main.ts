@@ -539,7 +539,11 @@ function renderHud(snap: HudSnapshot): void {
     const showHp = snap.mode.endsWith('-challenge');
     leftEl.innerHTML = `
       <div class="hud-mono hud-score">${snap.p1.score.toLocaleString()}</div>
-      <div class="hud-mono hud-combo">${snap.p1.combo} COMBO (${getComboMultiplier(snap.p1.combo).toFixed(1)}x)</div>
+      ${
+        snap.p1.combo >= 2
+          ? `<div class="hud-mono hud-combo">${snap.p1.combo} COMBO (${getComboMultiplier(snap.p1.combo).toFixed(1)}x)</div>`
+          : ''
+      }
       ${
         showHp
           ? `<div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
@@ -617,12 +621,12 @@ function renderHud(snap: HudSnapshot): void {
             <div>
               <div style="font-size:14px;font-weight:900;color:#38bdf8;">P1 (${p1.fitRate.toFixed(0)}%)</div>
               <div class="grade-text grade-${p1.grade}" style="font-size:36px;">${p1.grade}</div>
-              ${p1.combo > 0 ? `<div class="combo-callout ${p1.combo >= 5 ? 'fever' : ''}" style="font-size:20px;">🔥 ${p1.combo} COMBO</div>` : ''}
+              ${p1.combo >= 2 ? `<div class="ddr-combo ${p1.combo >= 5 ? 'fever' : ''}" style="font-size:26px;"><span class="ddr-num">${p1.combo}</span><span class="ddr-label">combo</span></div>` : ''}
             </div>
             <div>
               <div style="font-size:14px;font-weight:900;color:#f472b6;">P2 (${p2.fitRate.toFixed(0)}%)</div>
               <div class="grade-text grade-${p2.grade}" style="font-size:36px;">${p2.grade}</div>
-              ${p2.combo > 0 ? `<div class="combo-callout ${p2.combo >= 5 ? 'fever' : ''}" style="font-size:20px;">🔥 ${p2.combo} COMBO</div>` : ''}
+              ${p2.combo >= 2 ? `<div class="ddr-combo ${p2.combo >= 5 ? 'fever' : ''}" style="font-size:26px;"><span class="ddr-num">${p2.combo}</span><span class="ddr-label">combo</span></div>` : ''}
             </div>
           </div>
         `;
@@ -630,18 +634,18 @@ function renderHud(snap: HudSnapshot): void {
         const j = snap.lastJudgmentP1;
         const mult = getComboMultiplier(j.combo).toFixed(1);
         const comboBanner =
-          j.grade !== 'MISS' && j.combo >= 1
-            ? `<div class="combo-callout ${j.combo >= 5 ? 'fever' : ''}">${
-                j.combo >= 10 ? '⚡' : '🔥'
-              } ${j.combo} COMBO! <span style="font-size:0.7em;">×${mult}</span></div>`
+          j.grade !== 'MISS' && j.combo >= 2
+            ? `<div class="ddr-combo ${j.combo >= 5 ? 'fever' : ''}"><span class="ddr-num">${j.combo}</span><span class="ddr-label">combo</span>${
+                j.combo >= 5 ? `<span class="ddr-mult">×${mult}</span>` : ''
+              }</div>`
             : '';
         judgeEl.innerHTML = `
           <div class="grade-pop">
             <div class="grade-text grade-${j.grade}">${j.grade}${j.grade === 'PERFECT' ? '!!' : ''}</div>
-            <div class="hud-mono" style="font-size:19px;color:#fff;text-shadow:0 2px 10px #000;">
+            ${comboBanner}
+            <div class="hud-mono" style="font-size:17px;color:#fff;text-shadow:0 2px 10px #000;margin-top:2px;">
               FIT ${j.fitRate.toFixed(1)}% ${j.pts > 0 ? `+${j.pts.toLocaleString()}` : ''}
             </div>
-            ${comboBanner}
           </div>
         `;
       }
