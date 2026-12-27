@@ -739,22 +739,22 @@ function renderResultsModal(res: GameSessionResult): void {
       <span id="new-record-slot"></span>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
-      <div class="setting-card">
-        <span style="color:var(--text-muted);">總評級 RANK</span>
-        <strong class="hud-mono" style="font-size:38px;color:var(--gold);">${res.rank}</strong>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+      <div class="setting-card" style="padding:8px 10px;gap:2px;">
+        <span style="color:var(--text-muted);font-size:11px;">總評級 RANK</span>
+        <strong class="hud-mono" style="font-size:26px;color:var(--gold);">${res.rank}</strong>
       </div>
-      <div class="setting-card">
-        <span style="color:var(--text-muted);">總分 SCORE</span>
-        <strong class="hud-mono" style="font-size:28px;">${res.score.toLocaleString()}</strong>
+      <div class="setting-card" style="padding:8px 10px;gap:2px;">
+        <span style="color:var(--text-muted);font-size:11px;">總分 SCORE</span>
+        <strong class="hud-mono" style="font-size:22px;">${res.score.toLocaleString()}</strong>
       </div>
-      <div class="setting-card">
-        <span style="color:var(--text-muted);">平均吻合度 FIT</span>
-        <strong class="hud-mono" style="font-size:28px;color:var(--green);">${res.avgFitRate.toFixed(1)}%</strong>
+      <div class="setting-card" style="padding:8px 10px;gap:2px;">
+        <span style="color:var(--text-muted);font-size:11px;">平均吻合度 FIT</span>
+        <strong class="hud-mono" style="font-size:22px;color:var(--green);">${res.avgFitRate.toFixed(1)}%</strong>
       </div>
-      <div class="setting-card">
-        <span style="color:var(--text-muted);">最高連擊 / 進度</span>
-        <strong class="hud-mono" style="font-size:22px;">${res.maxCombo} Combo・Stage ${res.highestStageReached} (${res.questionsCleared}題)</strong>
+      <div class="setting-card" style="padding:8px 10px;gap:2px;">
+        <span style="color:var(--text-muted);font-size:11px;">最高連擊 / 進度</span>
+        <strong class="hud-mono" style="font-size:16px;">${res.maxCombo} Combo・S${res.highestStageReached} (${res.questionsCleared}題)</strong>
       </div>
     </div>
 
