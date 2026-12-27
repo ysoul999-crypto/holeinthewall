@@ -967,7 +967,13 @@ export class GameSession {
         (resP1.fitRate + resP2.fitRate) * 0.5,
       );
       this.stageSnapshots.push(snap);
+      if (this.stageSnapshots.length > 6) {
+        this.stageSnapshots = getTopFunnySnapshots(this.stageSnapshots, 6);
+      }
       this.allSnapshots.push(snap);
+      if (this.allSnapshots.length > 8) {
+        this.allSnapshots = getTopFunnySnapshots(this.allSnapshots, 8);
+      }
 
       const anyMiss = resP1.grade === 'MISS' || resP2.grade === 'MISS';
       const bestCombo = Math.max(this.p1.combo, this.p2.combo);
@@ -1024,7 +1030,13 @@ export class GameSession {
       res.fitRate,
     );
     this.stageSnapshots.push(snap);
+    if (this.stageSnapshots.length > 6) {
+      this.stageSnapshots = getTopFunnySnapshots(this.stageSnapshots, 6);
+    }
     this.allSnapshots.push(snap);
+    if (this.allSnapshots.length > 8) {
+      this.allSnapshots = getTopFunnySnapshots(this.allSnapshots, 8);
+    }
     beatEngine.playJudgmentSfx(res.grade, this.p1.combo);
 
     if (res.grade === 'MISS') {

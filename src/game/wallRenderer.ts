@@ -50,6 +50,13 @@ export class WallRenderer {
   private studioCacheCanvas: HTMLCanvasElement;
   private studioCacheCtx: CanvasRenderingContext2D;
   private studioCacheKey = '';
+  private vignetteCacheCanvas: HTMLCanvasElement;
+  private vignetteCacheCtx: CanvasRenderingContext2D;
+  private vignetteCacheKey = '';
+  private smokePuffCanvas: HTMLCanvasElement;
+  private readonly isMobile =
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+    Math.min(window.screen.width, window.screen.height) <= 900;
   private cachedWallKey = '';
 
   public particles: Particle[] = [];
@@ -81,6 +88,21 @@ export class WallRenderer {
 
     this.studioCacheCanvas = document.createElement('canvas');
     this.studioCacheCtx = this.studioCacheCanvas.getContext('2d')!;
+
+    this.vignetteCacheCanvas = document.createElement('canvas');
+    this.vignetteCacheCtx = this.vignetteCacheCanvas.getContext('2d')!;
+
+    // Pre-render a single soft smoke puff sprite to avoid 14 createRadialGradient calls/frame
+    this.smokePuffCanvas = document.createElement('canvas');
+    this.smokePuffCanvas.width = 128;
+    this.smokePuffCanvas.height = 128;
+    const pctx = this.smokePuffCanvas.getContext('2d')!;
+    const pg = pctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+    pg.addColorStop(0, 'rgba(203, 213, 225, 0.78)');
+    pg.addColorStop(0.55, 'rgba(148, 163, 184, 0.52)');
+    pg.addColorStop(1, 'rgba(71, 85, 105, 0)');
+    pctx.fillStyle = pg;
+    pctx.fillRect(0, 0, 128, 128);
   }
 
   /**
@@ -260,10 +282,29 @@ export class WallRenderer {
     tension = 0,
     nowMs = 0,
   ): void {
+    const clampedTension = Math.max(0, Math.min(1, tension));
+    if (clampedTension <= 0.05) {
+      const vKey = `${canvasW}x${canvasH}`;
+      if (vKey !== this.vignetteCacheKey) {
+        this.vignetteCacheKey = vKey;
+        this.vignetteCacheCanvas.width = canvasW;
+        this.vignetteCacheCanvas.height = canvasH;
+        const vctx = this.vignetteCacheCtx;
+        const cx = canvasW * 0.5;
+        const cy = canvasH * 0.5;
+        const grad = vctx.createRadialGradient(cx, cy, canvasW * 0.30, cx, cy, canvasW * 0.72);
+        grad.addColorStop(0, 'rgba(9, 14, 26, 0)');
+        grad.addColorStop(1, 'rgba(9, 14, 26, 0.52)');
+        vctx.fillStyle = grad;
+        vctx.fillRect(0, 0, canvasW, canvasH);
+      }
+      ctx.drawImage(this.vignetteCacheCanvas, 0, 0);
+      return;
+    }
+
     const cx = canvasW * 0.5;
     const cy = canvasH * 0.5;
-    const clampedTension = Math.max(0, Math.min(1, tension));
-    const pulse = clampedTension > 0 ? 0.8 + 0.2 * Math.sin(nowMs * 0.022) : 1;
+    const pulse = 0.8 + 0.2 * Math.sin(nowMs * 0.022);
     const innerRadius = canvasW * (0.30 - clampedTension * 0.09);
     const outerAlpha = 0.52 + clampedTension * 0.28 * pulse;
     const grad = ctx.createRadialGradient(
@@ -275,9 +316,7 @@ export class WallRenderer {
       canvasW * 0.72,
     );
     grad.addColorStop(0, 'rgba(9, 14, 26, 0)');
-    if (clampedTension > 0.05) {
-      grad.addColorStop(0.72, `rgba(127, 29, 29, ${(0.24 * clampedTension * pulse).toFixed(3)})`);
-    }
+    grad.addColorStop(0.72, `rgba(127, 29, 29, ${(0.24 * clampedTension * pulse).toFixed(3)})`);
     grad.addColorStop(1, `rgba(9, 14, 26, ${outerAlpha.toFixed(3)})`);
     ctx.save();
     ctx.fillStyle = grad;
@@ -573,11 +612,12 @@ export class WallRenderer {
       ctx.restore();
     }
 
-    // 2. Four-layer stacked 3D depth extrusion for rich side thickness
+    // 2. Multi-layer stacked 3D depth extrusion (2 layers on mobile to save GPU fill-rate, 4 on desktop)
     const totalDepth = Math.max(6, 26 * (0.28 + t * 0.72));
-    for (let layer = 4; layer >= 1; layer--) {
-      const frac = layer / 4;
-      ctx.globalAlpha = Math.min(0.92, (0.42 + (4 - layer) * 0.14) * (0.78 + t * 0.22));
+    const depthLayers = this.isMobile ? 2 : 4;
+    for (let layer = depthLayers; layer >= 1; layer--) {
+      const frac = layer / depthLayers;
+      ctx.globalAlpha = Math.min(0.92, (0.48 + (depthLayers - layer) * 0.22) * (0.78 + t * 0.22));
       ctx.drawImage(
         this.wallDepthCanvas,
         x - totalDepth * 0.48 * frac,
@@ -766,20 +806,15 @@ export class WallRenderer {
     ctx.fillStyle = `rgba(15, 23, 42, ${0.42 * fadeOut})`;
     ctx.fillRect(xStart, 0, halfW, canvasH);
 
-    // Layered drifting smoke clouds
-    for (let i = 0; i < 14; i++) {
+    // Layered drifting smoke clouds using pre-rendered sprite
+    ctx.globalAlpha = fadeOut;
+    const cloudCount = this.isMobile ? 9 : 14;
+    for (let i = 0; i < cloudCount; i++) {
       const t = nowMs * 0.0009 + i * 1.37;
       const px = xStart + ((i * 0.19 + Math.sin(t * 0.9 + i) * 0.12 + 1) % 1) * halfW;
       const py = ((i * 0.14 + Math.cos(t * 0.7 + i * 0.8) * 0.10 + 1) % 0.82) * canvasH + canvasH * 0.08;
-      const radius = canvasH * (0.16 + (i % 3) * 0.055) * (0.92 + 0.08 * Math.sin(t * 2));
-      const g = ctx.createRadialGradient(px, py, radius * 0.1, px, py, radius);
-      g.addColorStop(0, `rgba(203, 213, 225, ${0.72 * fadeOut})`);
-      g.addColorStop(0.55, `rgba(148, 163, 184, ${0.52 * fadeOut})`);
-      g.addColorStop(1, 'rgba(71, 85, 105, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, radius, 0, Math.PI * 2);
-      ctx.fill();
+      const radius = canvasH * (0.17 + (i % 3) * 0.055) * (0.92 + 0.08 * Math.sin(t * 2));
+      ctx.drawImage(this.smokePuffCanvas, px - radius, py - radius, radius * 2, radius * 2);
     }
     ctx.restore();
   }

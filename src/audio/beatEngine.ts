@@ -300,6 +300,12 @@ export class BeatEngine {
       const arr = await resp.arrayBuffer();
       if (this.ctx) {
         const buf = await this.ctx.decodeAudioData(arr);
+        // Keep at most 2 decoded BGM buffers in RAM to avoid iOS Safari memory pressure in later stages
+        while (this.bgmBuffersByUrl.size >= 2) {
+          const oldestKey = this.bgmBuffersByUrl.keys().next().value;
+          if (!oldestKey) break;
+          this.bgmBuffersByUrl.delete(oldestKey);
+        }
         this.bgmBuffersByUrl.set(url, buf);
         if (this.isPlaying && this.stage === stage && this.selectedStageUrl.get(stage) === url) {
           this.syncStageBgmPlayback();
