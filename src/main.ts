@@ -34,6 +34,7 @@ let clearConfirmStep = 0;
 
 // Leaderboard UI state
 let lbTab: FullGameMode = 'solo-challenge';
+let homeTop3Tab: FullGameMode = 'solo-challenge';
 let lbSubView: 'stage' | 'combo' | 'accuracy' | 'dominance' = 'stage';
 let lbStageFilter = 1;
 let lastJudgeRenderKey = '';
@@ -258,28 +259,75 @@ function renderHomeLatestRecord(): void {
   const el = document.getElementById('home-latest-record');
   if (!el) return;
   const lb = loadLeaderboard();
-  const latest = lb.latestRecord;
+  const medals = ['🥇', '🥈', '🥉'];
+
+  const homeTabs: Array<{ id: FullGameMode; label: string }> = [
+    { id: 'solo-challenge', label: '單人挑戰' },
+    { id: 'solo-score', label: '單人積分' },
+    { id: 'duo-challenge', label: '雙人挑戰' },
+    { id: 'duo-versus', label: '雙人對戰' },
+    { id: 'duo-score', label: '雙人積分' },
+  ];
+
+  let itemsHtml = '';
+  if (homeTop3Tab === 'solo-challenge' || homeTop3Tab === 'duo-challenge') {
+    const rows = (homeTop3Tab === 'solo-challenge' ? lb.soloChallenge : lb.duoChallenge).slice(0, 3);
+    itemsHtml = [0, 1, 2]
+      .map((i) => {
+        const r = rows[i];
+        return r
+          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>Stage ${r.maxStage}・${r.questionsCleared} 題 (${r.score.toLocaleString()})</span></div>`
+          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
+      })
+      .join('');
+  } else if (homeTop3Tab === 'duo-versus') {
+    const rows = lb.duoVersus.slice(0, 3);
+    itemsHtml = [0, 1, 2]
+      .map((i) => {
+        const r = rows[i];
+        return r
+          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>${r.wins} 勝・剩 ${r.remainingHp} HP・干擾 ${r.sabotageHits}</span></div>`
+          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
+      })
+      .join('');
+  } else {
+    const source = homeTop3Tab === 'solo-score' ? lb.soloScore : lb.duoScore;
+    const rows = [...source].sort((a, b) => b.score - a.score).slice(0, 3);
+    itemsHtml = [0, 1, 2]
+      .map((i) => {
+        const r = rows[i];
+        return r
+          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>S${r.stage}・${r.score.toLocaleString()} 分 (${r.rank})</span></div>`
+          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
+      })
+      .join('');
+  }
 
   el.innerHTML = `
-    <div class="home-top3-header">
-      <span>🔥 最新打破紀錄</span>
-      <button id="btn-home-lb" class="icon-btn" style="padding:4px 12px;font-size:12px;">🏆 完整排行榜</button>
+    <div class="home-top3-header" style="flex-wrap:wrap;gap:6px;">
+      <span>🏆 目前排行榜前三名</span>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+        ${homeTabs
+          .map(
+            (t) =>
+              `<button class="lb-tab ${homeTop3Tab === t.id ? 'active' : ''}" data-hometab="${t.id}" style="padding:3px 8px;font-size:11px;">${t.label}</button>`,
+          )
+          .join('')}
+        <button id="btn-home-lb" class="icon-btn" style="padding:3px 10px;font-size:11px;">📋 完整榜單</button>
+      </div>
     </div>
-    ${
-      latest
-        ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:4px 2px;">
-            <div>
-              <span class="new-record-badge" style="margin-right:8px;">NEW RECORD</span>
-              <strong style="font-size:15px;">${latest.name}</strong>
-              <span style="color:var(--blue);font-size:13px;margin-left:6px;">[${latest.modeLabel}]</span>
-            </div>
-            <div class="hud-mono" style="font-size:14px;color:var(--gold);">${latest.summary} ・ ${latest.date}</div>
-          </div>`
-        : `<div style="font-size:13px;color:var(--text-muted);padding:4px 2px;">尚無破紀錄資料，快點選上方「單人」或「雙人」搶下第一筆新紀錄！</div>`
-    }
+    <div class="home-top3-list">${itemsHtml}</div>
   `;
 
+  el.querySelectorAll<HTMLButtonElement>('[data-hometab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      homeTop3Tab = btn.dataset.hometab as FullGameMode;
+      renderHomeLatestRecord();
+    });
+  });
+
   document.getElementById('btn-home-lb')!.addEventListener('click', () => {
+    lbTab = homeTop3Tab;
     renderLeaderboardModal();
     document.getElementById('lb-modal')!.classList.remove('hidden');
   });
