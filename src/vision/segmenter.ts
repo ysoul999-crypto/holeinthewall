@@ -1,16 +1,19 @@
-import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
+import { FilesetResolver, ImageSegmenter, NormalizedLandmark, PoseLandmarker } from '@mediapipe/tasks-vision';
 
 export const MASK_W = 256;
 export const MASK_H = 144;
 
 const VISION_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm';
+const POSE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
 const SELFIE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 
 export type SegmenterBackend = 'GPU' | 'CPU' | 'DEMO';
 
 export class VisionSegmenter {
+  private poseLandmarker: PoseLandmarker | null = null;
   private segmenter: ImageSegmenter | null = null;
   private video: HTMLVideoElement | null = null;
   private stream: MediaStream | null = null;
@@ -18,8 +21,9 @@ export class VisionSegmenter {
   private ready = false;
   private demoMode = false;
 
-  /** Downsampled 256x144 mirrored binary mask (0 = background, 1 = player body) */
+  /** Downsampled 256x144 mirrored binary mask (0 = background, 1 = P1/P2 foreground body) */
   public readonly mask = new Uint8Array(MASK_W * MASK_H);
+  public activeLandmarks: NormalizedLandmark[][] = [];
   public maskVersion = 0;
   private lastVideoTime = -1;
   private lastInferenceMs = 0;
@@ -87,32 +91,52 @@ export class VisionSegmenter {
     }
 
     try {
-      onStatus?.('正在載入 MediaPipe 去背模型...');
+      onStatus?.('正在載入 MediaPipe 骨架追蹤模型...');
       const vision = await FilesetResolver.forVisionTasks(VISION_WASM_URL);
 
-      try {
-        this.segmenter = await ImageSegmenter.createFromOptions(vision, {
+      const createPose = async (delegate: 'GPU' | 'CPU') =>
+        PoseLandmarker.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: SELFIE_MODEL_URL,
-            delegate: 'GPU',
+            modelAssetPath: POSE_MODEL_URL,
+            delegate,
           },
           runningMode: 'VIDEO',
-          outputCategoryMask: false,
-          outputConfidenceMasks: true,
+          numPoses: 4,
+          minPoseDetectionConfidence: 0.55,
+          minPosePresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55,
+          outputSegmentationMasks: true,
         });
+
+      try {
+        this.poseLandmarker = await createPose('GPU');
         this.backend = 'GPU';
       } catch {
-        onStatus?.('GPU Delegate 不可用，自動切換至 CPU 模式...');
-        this.segmenter = await ImageSegmenter.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: SELFIE_MODEL_URL,
-            delegate: 'CPU',
-          },
-          runningMode: 'VIDEO',
-          outputCategoryMask: false,
-          outputConfidenceMasks: true,
-        });
-        this.backend = 'CPU';
+        onStatus?.('GPU Delegate 不可用，嘗試 CPU 骨架追蹤...');
+        try {
+          this.poseLandmarker = await createPose('CPU');
+          this.backend = 'CPU';
+        } catch {
+          // Automatic fallback to ImageSegmenter if PoseLandmarker fails
+          onStatus?.('切換至輕量去背模型...');
+          try {
+            this.segmenter = await ImageSegmenter.createFromOptions(vision, {
+              baseOptions: { modelAssetPath: SELFIE_MODEL_URL, delegate: 'GPU' },
+              runningMode: 'VIDEO',
+              outputCategoryMask: false,
+              outputConfidenceMasks: true,
+            });
+            this.backend = 'GPU';
+          } catch {
+            this.segmenter = await ImageSegmenter.createFromOptions(vision, {
+              baseOptions: { modelAssetPath: SELFIE_MODEL_URL, delegate: 'CPU' },
+              runningMode: 'VIDEO',
+              outputCategoryMask: false,
+              outputConfidenceMasks: true,
+            });
+            this.backend = 'CPU';
+          }
+        }
       }
 
       this.demoMode = false;
@@ -144,7 +168,7 @@ export class VisionSegmenter {
   public updateMask(nowMs: number, isDuo = false, minIntervalMs = 36): void {
     if (!this.ready || document.hidden) return;
 
-    if (this.demoMode || !this.video || !this.segmenter) {
+    if (this.demoMode || !this.video || (!this.poseLandmarker && !this.segmenter)) {
       if (nowMs - this.lastInferenceMs < minIntervalMs) return;
       this.lastInferenceMs = nowMs;
       this.renderDemoMask(nowMs, isDuo);
@@ -161,7 +185,25 @@ export class VisionSegmenter {
     this.lastVideoTime = this.video.currentTime;
     this.lastInferenceMs = nowMs;
 
-    const result = this.segmenter.segmentForVideo(this.video, nowMs);
+    if (this.poseLandmarker) {
+      const result = this.poseLandmarker.detectForVideo(this.video, nowMs);
+      const selectedIndices = this.selectForegroundPlayerIndices(result.landmarks, isDuo);
+      this.activeLandmarks = selectedIndices.map((idx) => result.landmarks[idx]);
+      this.mask.fill(0);
+      if (result.segmentationMasks && selectedIndices.length > 0) {
+        for (const pIdx of selectedIndices) {
+          const m = result.segmentationMasks[pIdx];
+          if (!m) continue;
+          const data = m.getAsFloat32Array();
+          this.mergeMirroredFloatMask(data, m.width, m.height);
+        }
+      }
+      result.close();
+      this.maskVersion++;
+      return;
+    }
+
+    const result = this.segmenter!.segmentForVideo(this.video, nowMs);
     const confMask = result.confidenceMasks?.[0];
     if (confMask) {
       const srcW = confMask.width;
@@ -176,6 +218,89 @@ export class VisionSegmenter {
     }
     result.close();
     this.maskVersion++;
+  }
+
+  /**
+   * Selects only the foreground P1 (and P2 in Duo) skeletons based on body span,
+   * shoulder width, and lower-frame grounding, ignoring sofa sitters & background passersby.
+   */
+  private selectForegroundPlayerIndices(
+    allLandmarks: NormalizedLandmark[][],
+    isDuo: boolean,
+  ): number[] {
+    if (!allLandmarks || allLandmarks.length === 0) return [];
+
+    interface ScoredPose {
+      idx: number;
+      centerX: number; // mirrored [0..1]
+      score: number;
+    }
+
+    const candidates: ScoredPose[] = [];
+    for (let i = 0; i < allLandmarks.length; i++) {
+      const lm = allLandmarks[i];
+      if (!lm || lm.length < 29) continue;
+
+      let minY = 1;
+      let maxY = 0;
+      for (const k of [0, 11, 12, 15, 16, 23, 24, 25, 26, 27, 28]) {
+        const pt = lm[k];
+        if (!pt) continue;
+        if ((pt.visibility ?? 1) < 0.25) continue;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+      }
+      const bodyHeight = Math.max(0, maxY - minY);
+      const shoulderSpan = Math.hypot(lm[11].x - lm[12].x, lm[11].y - lm[12].y);
+      const torsoHeight = Math.abs((lm[23].y + lm[24].y) * 0.5 - (lm[11].y + lm[12].y) * 0.5);
+
+      // Filter out tiny distant background people
+      if (bodyHeight < 0.22 && shoulderSpan < 0.06) continue;
+
+      const rawCenterX = (lm[11].x + lm[12].x + lm[23].x + lm[24].x) * 0.25;
+      const centerX = 1 - rawCenterX; // mirrored screen X
+      const groundedBonus = maxY >= 0.65 ? 0.35 : 0;
+      const score = bodyHeight * 1.6 + shoulderSpan * 2.4 + torsoHeight * 1.2 + groundedBonus;
+
+      candidates.push({ idx: i, centerX, score });
+    }
+
+    if (candidates.length === 0) return [];
+    candidates.sort((a, b) => b.score - a.score);
+
+    if (!isDuo) {
+      return [candidates[0].idx];
+    }
+
+    // Duo: pick best foreground pose in left half and best foreground pose in right half
+    const leftBest = candidates.find((c) => c.centerX < 0.52);
+    const rightBest = candidates.find((c) => c.centerX >= 0.48 && c.idx !== leftBest?.idx);
+    const picked: number[] = [];
+    if (leftBest) picked.push(leftBest.idx);
+    if (rightBest) picked.push(rightBest.idx);
+
+    // If both stood slightly on one side, still allow up to 2 foreground poses
+    for (const c of candidates) {
+      if (picked.length >= 2) break;
+      if (!picked.includes(c.idx)) picked.push(c.idx);
+    }
+    return picked;
+  }
+
+  private mergeMirroredFloatMask(src: Float32Array, srcW: number, srcH: number): void {
+    const scaleX = srcW / MASK_W;
+    const scaleY = srcH / MASK_H;
+    for (let y = 0; y < MASK_H; y++) {
+      const sy = Math.min(srcH - 1, Math.floor(y * scaleY));
+      const rowOffset = sy * srcW;
+      const dstRow = y * MASK_W;
+      for (let x = 0; x < MASK_W; x++) {
+        const sx = Math.min(srcW - 1, Math.floor((MASK_W - 1 - x) * scaleX));
+        if (src[rowOffset + sx] >= 0.48) {
+          this.mask[dstRow + x] = 1;
+        }
+      }
+    }
   }
 
   private downsampleMirroredFloatMask(src: Float32Array, srcW: number, srcH: number): void {
@@ -275,6 +400,10 @@ export class VisionSegmenter {
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
+    }
+    if (this.poseLandmarker) {
+      this.poseLandmarker.close();
+      this.poseLandmarker = null;
     }
     if (this.segmenter) {
       this.segmenter.close();
