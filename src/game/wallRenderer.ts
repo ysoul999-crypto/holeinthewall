@@ -511,8 +511,8 @@ export class WallRenderer {
       railRightBotX,
     } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
 
-    // Map scale [0.20..1.00] -> smooth 3D perspective progress t [0..1]
-    const rawT = Math.max(0, Math.min(1.03, (scale - 0.2) / 0.8));
+    // Map scale [0.20..1.00] -> smooth 3D perspective progress t [0..1] (never overshoot past bottom edge)
+    const rawT = Math.max(0, Math.min(1.0, (scale - 0.2) / 0.8));
     const t = rawT * (0.45 + 0.55 * rawT);
     const lx = railLeftTopX + t * (railLeftBotX - railLeftTopX);
     const rx = railRightTopX + t * (railRightBotX - railRightTopX);

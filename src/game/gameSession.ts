@@ -557,12 +557,13 @@ export class GameSession {
         }
       }
 
-      // Render approaching stone wall
+      // Render approaching stone wall (clamp at 1.0 so bottom edge never overshoots past screen)
+      const isAtImpact = scale >= 0.99;
       this.renderer.renderApproachingWall(
         ctx,
         canvasW,
         canvasH,
-        Math.min(1.02, scale),
+        isAtImpact ? 1.0 : Math.min(1.0, scale),
         this.kickPulse,
         this.stageCfg.accentColor,
         false,
@@ -572,8 +573,8 @@ export class GameSession {
       // Render active orbs in front of approaching wall
       this.renderer.renderOrbs(ctx, canvasW, canvasH, this.orbs, scale, nowMs);
 
-      // Judge at scale >= 1.0 (downbeat!)
-      if (scale >= 1.0) {
+      // Judge at the exact moment the wall bottom touches the bottom of the screen
+      if (isAtImpact) {
         this.judgeCurrentWall(canvasW, canvasH, nowMs);
       }
     } else if (this.phase === 'miss_freeze') {
