@@ -430,12 +430,6 @@ export class GameSession {
     }
     this.renderer.renderPlayerOutline(ctx, canvasW, canvasH, playerMask, outlineState);
 
-    // Progressive Dragon Ball Ki Aura for Duo Versus Sabotage Energy
-    if (this.isVersus && this.p2 && (this.phase === 'playing' || this.phase === 'wall_countdown' || this.phase === 'miss_freeze')) {
-      this.renderer.renderDragonBallAura(ctx, canvasW, canvasH, 'p1', this.p1.sabotageEnergy, nowMs);
-      this.renderer.renderDragonBallAura(ctx, canvasW, canvasH, 'p2', this.p2.sabotageEnergy, nowMs);
-    }
-
     // Decaying screen shake transform during MISS freeze
     ctx.save();
     if (nowMs < this.screenShakeUntilMs) {
@@ -601,8 +595,9 @@ export class GameSession {
       }
     }
 
-    // Particles, shockwaves & screen-edge flash overlay
+    // Particles, shockwaves, Ki beam attacks & screen-edge flash overlay
     this.renderer.updateAndDrawParticles(ctx);
+    this.renderer.updateAndDrawKiBeams(ctx, canvasW, canvasH, nowMs);
 
     if (this.flashColor && nowMs < this.flashUntilMs) {
       const alpha = 0.42 * ((this.flashUntilMs - nowMs) / 320);
@@ -772,8 +767,8 @@ export class GameSession {
   private triggerRandomSabotage(
     attacker: PlayerRoundStats,
     target: 'p1' | 'p2',
-    canvasW: number,
-    canvasH: number,
+    _canvasW: number,
+    _canvasH: number,
     nowMs: number,
   ): void {
     const types: SabotageType[] = ['speed_surge', 'mirror_hole', 'short_preview', 'tight_threshold'];
@@ -793,11 +788,9 @@ export class GameSession {
       untilMs: nowMs + 2200,
     };
 
-    // Visual shockwave & lightning particles on target player's half!
-    const tx = canvasW * (target === 'p1' ? 0.25 : 0.75);
-    const ty = canvasH * 0.45;
-    this.renderer.spawnShockwave(tx, ty, canvasW * 0.36, '#ec4899');
-    this.renderer.spawnParticles(tx, ty, 26, ['#a855f7', '#ec4899', '#22d3ee', '#fde047'], 8.5, 'star');
+    // Launch Dragon Ball Kamehameha-style Ki Beam from attacker to target!
+    const fromSide: 'p1' | 'p2' = target === 'p2' ? 'p1' : 'p2';
+    this.renderer.spawnKiBeam(fromSide, target, nowMs);
 
     this.activeSabotages.push({
       target,

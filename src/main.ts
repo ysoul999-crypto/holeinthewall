@@ -570,16 +570,17 @@ function renderHud(snap: HudSnapshot): void {
   } else if (snap.mode === 'duo-versus' && snap.p2) {
     leftEl.classList.remove('hidden');
     rightEl.classList.remove('hidden');
+    const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
     leftEl.innerHTML = `
       <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
       <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
-      <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill ${snap.p1.sabotageEnergy >= 70 ? 'high' : ''}" style="width:${snap.p1.sabotageEnergy}%"></div></div>
+      <div class="sabotage-bar-wrap ${kiClass(snap.p1.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p1.sabotageEnergy)}" style="width:${snap.p1.sabotageEnergy}%"></div></div>
       <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
     `;
     rightEl.innerHTML = `
       <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP</div>
       <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
-      <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill ${snap.p2.sabotageEnergy >= 70 ? 'high' : ''}" style="width:${snap.p2.sabotageEnergy}%"></div></div>
+      <div class="sabotage-bar-wrap ${kiClass(snap.p2.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p2.sabotageEnergy)}" style="width:${snap.p2.sabotageEnergy}%"></div></div>
       <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
     `;
   } else {

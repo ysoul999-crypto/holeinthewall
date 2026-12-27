@@ -19,6 +19,13 @@ export interface Particle {
   kind?: 'debris' | 'splash' | 'star';
 }
 
+export interface KiBeamAttack {
+  fromSide: 'p1' | 'p2';
+  toSide: 'p1' | 'p2';
+  startMs: number;
+  durationMs: number;
+  impactSpawned: boolean;
+}
 export interface ShockwaveRing {
   x: number;
   y: number;
@@ -42,6 +49,7 @@ export class WallRenderer {
 
   public particles: Particle[] = [];
   public shockwaves: ShockwaveRing[] = [];
+  public kiBeams: KiBeamAttack[] = [];
 
   constructor() {
     this.wallCanvas = document.createElement('canvas');
@@ -122,98 +130,113 @@ export class WallRenderer {
     ctx.restore();
   }
 
+  public spawnKiBeam(fromSide: 'p1' | 'p2', toSide: 'p1' | 'p2', nowMs: number): void {
+    this.kiBeams.push({
+      fromSide,
+      toSide,
+      startMs: nowMs,
+      durationMs: 1150,
+      impactSpawned: false,
+    });
+  }
+
   /**
-   * Renders a progressive Dragon Ball-style Ki charging aura for Duo Versus players
-   * based on sabotageEnergy (0..100).
-   * - 1..39%: soft rising Ki glow & sparks
-   * - 40..69%: surging energy flame columns
-   * - 70..100%: Super-Saiyan golden/neon aura + crackling lightning arcs + ground power ring
+   * Renders a dramatic Dragon Ball Kamehameha-style energy beam shooting from attacker to target.
    */
-  public renderDragonBallAura(
+  public updateAndDrawKiBeams(
     ctx: CanvasRenderingContext2D,
     canvasW: number,
     canvasH: number,
-    side: 'p1' | 'p2',
-    energy: number,
     nowMs: number,
   ): void {
-    if (energy <= 0) return;
-    const ratio = Math.min(1, energy / 100);
-    const cx = canvasW * (side === 'p1' ? 0.25 : 0.75);
-    const baseY = canvasH * 0.90;
-    const coreColor = side === 'p1' ? '#38bdf8' : '#f472b6';
-    const superColor = '#fde047';
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-
-    // 1. Rising radial Ki body glow
-    const glowR = canvasH * (0.28 + ratio * 0.26);
-    const pulse = 1 + 0.08 * Math.sin(nowMs * (0.01 + ratio * 0.015));
-    const grad = ctx.createRadialGradient(cx, canvasH * 0.56, 10, cx, canvasH * 0.56, glowR * pulse);
-    grad.addColorStop(0, energy >= 70 ? 'rgba(253, 224, 71, 0.36)' : `${coreColor}44`);
-    grad.addColorStop(0.55, `${coreColor}22`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, canvasH * 0.56, glowR * pulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. Surging upward Ki flame tongues (visible >= 35%)
-    const flameCount = Math.floor(3 + ratio * 9);
-    for (let i = 0; i < flameCount; i++) {
-      const t = ((nowMs * (0.0018 + ratio * 0.0022) + i / flameCount) % 1);
-      const offsetX = Math.sin(i * 4.3 + nowMs * 0.006) * (canvasW * (0.08 + ratio * 0.07));
-      const fx = cx + offsetX;
-      const flameH = canvasH * (0.22 + ratio * 0.42) * (1 - t * 0.35);
-      const fy = baseY - t * canvasH * 0.55;
-      const fw = (14 + ratio * 24) * (1 - t);
-
-      ctx.globalAlpha = (1 - t) * (0.22 + ratio * 0.42);
-      ctx.fillStyle = i % 2 === 0 && energy >= 60 ? superColor : coreColor;
-      ctx.beginPath();
-      ctx.moveTo(fx - fw, fy);
-      ctx.quadraticCurveTo(fx, fy - flameH, fx + fw, fy);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 3. Ground power ring at feet (visible >= 40%)
-    if (energy >= 40) {
-      const ringRx = canvasW * (0.11 + ratio * 0.07) * pulse;
-      const ringRy = canvasH * (0.03 + ratio * 0.02);
-      ctx.globalAlpha = 0.35 + ratio * 0.45;
-      ctx.strokeStyle = energy >= 70 ? superColor : coreColor;
-      ctx.lineWidth = 2 + ratio * 3;
-      ctx.beginPath();
-      ctx.ellipse(cx, baseY - 6, ringRx, ringRy, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // 4. Crackling Super-Saiyan Lightning Arcs (visible >= 70%)
-    if (energy >= 70) {
-      const arcCount = energy >= 90 ? 4 : 2;
-      ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = '#fde047';
-      ctx.shadowBlur = 14;
-      for (let a = 0; a < arcCount; a++) {
-        const seed = Math.floor(nowMs / 65) + a * 17 + (side === 'p2' ? 99 : 0);
-        let ax = cx + Math.sin(seed * 3.1) * canvasW * 0.13;
-        let ay = canvasH * (0.25 + ((Math.cos(seed * 2.7) + 1) * 0.5) * 0.55);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        for (let seg = 0; seg < 4; seg++) {
-          ax += Math.sin(seed * 7.3 + seg * 5.1) * 26;
-          ay += Math.cos(seed * 4.9 + seg * 6.2) * 32;
-          ctx.lineTo(ax, ay);
-        }
-        ctx.stroke();
+    for (let i = this.kiBeams.length - 1; i >= 0; i--) {
+      const b = this.kiBeams[i];
+      const elapsed = nowMs - b.startMs;
+      if (elapsed >= b.durationMs) {
+        this.kiBeams.splice(i, 1);
+        continue;
       }
-    }
+      const p = elapsed / b.durationMs; // 0..1
+      const startX = canvasW * (b.fromSide === 'p1' ? 0.18 : 0.82);
+      const endX = canvasW * (b.toSide === 'p1' ? 0.22 : 0.78);
+      const y = canvasH * 0.44;
 
-    ctx.restore();
+      // Beam extends fast (0..0.32), holds & blasts (0.32..0.75), fades out (0.75..1.0)
+      const reach = Math.min(1, p / 0.30);
+      const curEndX = startX + (endX - startX) * reach;
+      const alpha = p > 0.75 ? Math.max(0, (1 - p) / 0.25) : 1;
+      const beamThick = p < 0.3 ? 18 + reach * 34 : 52 + Math.sin(nowMs * 0.08) * 10;
+
+      const outerColor = b.fromSide === 'p1' ? '#22d3ee' : '#f472b6';
+      const midColor = '#fde047';
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+
+      // 1. Origin charging sphere
+      const orbR = 32 + Math.sin(nowMs * 0.06) * 6;
+      const orbGrad = ctx.createRadialGradient(startX, y, 4, startX, y, orbR * 1.8);
+      orbGrad.addColorStop(0, '#ffffff');
+      orbGrad.addColorStop(0.4, midColor);
+      orbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = orbGrad;
+      ctx.beginPath();
+      ctx.arc(startX, y, orbR * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Outer energy beam
+      ctx.lineCap = 'round';
+      ctx.shadowColor = outerColor;
+      ctx.shadowBlur = 32;
+      ctx.strokeStyle = outerColor;
+      ctx.lineWidth = beamThick * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(startX, y);
+      ctx.lineTo(curEndX, y);
+      ctx.stroke();
+
+      // 3. Golden mid beam
+      ctx.shadowColor = midColor;
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = midColor;
+      ctx.lineWidth = beamThick * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(startX, y);
+      ctx.lineTo(curEndX, y);
+      ctx.stroke();
+
+      // 4. White-hot core beam
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = beamThick * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(startX, y);
+      ctx.lineTo(curEndX, y);
+      ctx.stroke();
+
+      // 5. Impact explosion when beam hits target!
+      if (reach >= 1) {
+        if (!b.impactSpawned) {
+          b.impactSpawned = true;
+          this.spawnShockwave(endX, y, canvasW * 0.42, outerColor);
+          this.spawnShockwave(endX, y, canvasW * 0.28, '#fde047');
+          this.spawnParticles(endX, y, 36, ['#ffffff', '#fde047', outerColor, '#ec4899'], 11, 'star');
+        }
+        const blastR = 54 + Math.sin(nowMs * 0.09) * 14;
+        const blastGrad = ctx.createRadialGradient(endX, y, 6, endX, y, blastR * 2.1);
+        blastGrad.addColorStop(0, '#ffffff');
+        blastGrad.addColorStop(0.35, midColor);
+        blastGrad.addColorStop(0.7, outerColor);
+        blastGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = blastGrad;
+        ctx.beginPath();
+        ctx.arc(endX, y, blastR * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
   }
 
   /**
