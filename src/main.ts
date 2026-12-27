@@ -854,14 +854,15 @@ function renderHud(snap: HudSnapshot): void {
   const poseBannerEl = document.getElementById('pose-banner')!;
   poseBannerEl.classList.add('hidden');
 
-  // Countdown, Stage Break, or Judgment popup
+  // Countdown, Stage Break, or Judgment popup (shorten in faster later stages so it doesn't block the next hole)
   const now = performance.now();
+  const judgeDisplayMs = snap.stageCfg.stage >= 10 ? 520 : snap.stageCfg.stage >= 6 ? 640 : 780;
   let nextJudgeKey: string = snap.phase;
   if (snap.phase === 'stage_break') {
     nextJudgeKey = `break_${snap.stageCfg.stage}`;
   } else if (snap.phase === 'wall_countdown') {
     nextJudgeKey = 'wall_countdown';
-  } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < 1100) {
+  } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < judgeDisplayMs) {
     nextJudgeKey = `judge_${snap.lastJudgmentP1.atMs}`;
   } else {
     nextJudgeKey = 'empty';
@@ -901,7 +902,7 @@ function renderHud(snap: HudSnapshot): void {
       }
     } else if (snap.phase === 'wall_countdown') {
       judgeEl.innerHTML = '';
-    } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < 1100) {
+    } else if (snap.lastJudgmentP1 && now - snap.lastJudgmentP1.atMs < judgeDisplayMs) {
       if (snap.mode === 'duo-versus' && snap.lastJudgmentP2) {
         const p1 = snap.lastJudgmentP1;
         const p2 = snap.lastJudgmentP2;

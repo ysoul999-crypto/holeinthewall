@@ -702,7 +702,7 @@ body.is-playing .top-right-controls {
 }
 
 .grade-pop {
-  animation: springPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: springPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .ddr-combo {
@@ -711,7 +711,7 @@ body.is-playing .top-right-controls {
   justify-content: center;
   gap: 8px;
   margin-top: 2px;
-  animation: springPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.03s both;
+  animation: springPop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) 0.02s both;
 }
 
 .ddr-num {
