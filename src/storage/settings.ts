@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   leniencyOffset: 0,
   orbStartStage: 5,
   decoyOrbRate: 0.25,
+  usePoseTracking: true,
   lastSoloName: '玩家1',
   lastDuoName: 'P1 & P2',
 };

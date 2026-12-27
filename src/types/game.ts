@@ -54,6 +54,8 @@ export interface GameSettings {
   orbStartStage: 4 | 5;
   /** Red decoy orb probability in Versus mode: 0 (off), 0.25 (normal), 0.45 (chaotic) */
   decoyOrbRate: number;
+  /** Use MediaPipe PoseLandmarker multi-pose tracking to ignore background passersby (default true) */
+  usePoseTracking: boolean;
   lastSoloName: string;
   lastDuoName: string;
 }

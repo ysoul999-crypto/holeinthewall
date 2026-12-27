@@ -20,6 +20,7 @@ export class VisionSegmenter {
   private backend: SegmenterBackend = 'GPU';
   private ready = false;
   private demoMode = false;
+  private usePoseTracking = true;
 
   /** Downsampled 256x144 mirrored binary mask (0 = background, 1 = P1/P2 foreground body) */
   public readonly mask = new Uint8Array(MASK_W * MASK_H);
@@ -54,7 +55,9 @@ export class VisionSegmenter {
   public async init(
     videoEl: HTMLVideoElement,
     onStatus?: (msg: string) => void,
+    usePoseTracking = true,
   ): Promise<{ ok: boolean; backend: SegmenterBackend; error?: string }> {
+    this.usePoseTracking = usePoseTracking;
     this.video = videoEl;
     this.video.setAttribute('playsinline', '');
     this.video.setAttribute('muted', '');
@@ -91,52 +94,63 @@ export class VisionSegmenter {
     }
 
     try {
-      onStatus?.('正在載入 MediaPipe 骨架追蹤模型...');
+      onStatus?.(
+        usePoseTracking
+          ? '正在載入 MediaPipe 骨架追蹤模型...'
+          : '正在載入 MediaPipe 輕量去背模型...',
+      );
       const vision = await FilesetResolver.forVisionTasks(VISION_WASM_URL);
 
-      const createPose = async (delegate: 'GPU' | 'CPU') =>
-        PoseLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: POSE_MODEL_URL,
-            delegate,
-          },
-          runningMode: 'VIDEO',
-          numPoses: 4,
-          minPoseDetectionConfidence: 0.55,
-          minPosePresenceConfidence: 0.55,
-          minTrackingConfidence: 0.55,
-          outputSegmentationMasks: true,
-        });
-
-      try {
-        this.poseLandmarker = await createPose('GPU');
-        this.backend = 'GPU';
-      } catch {
-        onStatus?.('GPU Delegate 不可用，嘗試 CPU 骨架追蹤...');
+      const loadImageSegmenter = async () => {
         try {
-          this.poseLandmarker = await createPose('CPU');
-          this.backend = 'CPU';
+          this.segmenter = await ImageSegmenter.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: SELFIE_MODEL_URL, delegate: 'GPU' },
+            runningMode: 'VIDEO',
+            outputCategoryMask: false,
+            outputConfidenceMasks: true,
+          });
+          this.backend = 'GPU';
         } catch {
-          // Automatic fallback to ImageSegmenter if PoseLandmarker fails
-          onStatus?.('切換至輕量去背模型...');
+          this.segmenter = await ImageSegmenter.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: SELFIE_MODEL_URL, delegate: 'CPU' },
+            runningMode: 'VIDEO',
+            outputCategoryMask: false,
+            outputConfidenceMasks: true,
+          });
+          this.backend = 'CPU';
+        }
+      };
+
+      if (usePoseTracking) {
+        const createPose = async (delegate: 'GPU' | 'CPU') =>
+          PoseLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: POSE_MODEL_URL,
+              delegate,
+            },
+            runningMode: 'VIDEO',
+            numPoses: 4,
+            minPoseDetectionConfidence: 0.55,
+            minPosePresenceConfidence: 0.55,
+            minTrackingConfidence: 0.55,
+            outputSegmentationMasks: true,
+          });
+
+        try {
+          this.poseLandmarker = await createPose('GPU');
+          this.backend = 'GPU';
+        } catch {
+          onStatus?.('GPU Delegate 不可用，嘗試 CPU 骨架追蹤...');
           try {
-            this.segmenter = await ImageSegmenter.createFromOptions(vision, {
-              baseOptions: { modelAssetPath: SELFIE_MODEL_URL, delegate: 'GPU' },
-              runningMode: 'VIDEO',
-              outputCategoryMask: false,
-              outputConfidenceMasks: true,
-            });
-            this.backend = 'GPU';
-          } catch {
-            this.segmenter = await ImageSegmenter.createFromOptions(vision, {
-              baseOptions: { modelAssetPath: SELFIE_MODEL_URL, delegate: 'CPU' },
-              runningMode: 'VIDEO',
-              outputCategoryMask: false,
-              outputConfidenceMasks: true,
-            });
+            this.poseLandmarker = await createPose('CPU');
             this.backend = 'CPU';
+          } catch {
+            onStatus?.('切換至輕量去背模型...');
+            await loadImageSegmenter();
           }
         }
+      } else {
+        await loadImageSegmenter();
       }
 
       this.demoMode = false;
@@ -185,7 +199,7 @@ export class VisionSegmenter {
     this.lastVideoTime = this.video.currentTime;
     this.lastInferenceMs = nowMs;
 
-    if (this.poseLandmarker) {
+    if (this.usePoseTracking && this.poseLandmarker) {
       const result = this.poseLandmarker.detectForVideo(this.video, nowMs);
       const selectedIndices = this.selectForegroundPlayerIndices(result.landmarks, isDuo);
       this.activeLandmarks = selectedIndices.map((idx) => result.landmarks[idx]);
@@ -401,7 +415,7 @@ export class VisionSegmenter {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
     }
-    if (this.poseLandmarker) {
+    if (this.usePoseTracking && this.poseLandmarker) {
       this.poseLandmarker.close();
       this.poseLandmarker = null;
     }

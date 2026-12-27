@@ -504,9 +504,13 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
   } else if (!cameraInitStarted || !visionSegmenter.isReady() || visionSegmenter.isDemoMode()) {
     cameraInitStarted = true;
     const videoEl = document.getElementById('cam-video') as HTMLVideoElement;
-    const initRes = await visionSegmenter.init(videoEl, (msg) => {
-      badge.textContent = msg;
-    });
+    const initRes = await visionSegmenter.init(
+      videoEl,
+      (msg) => {
+        badge.textContent = msg;
+      },
+      settings.usePoseTracking,
+    );
     if (initRes.ok) {
       badge.textContent = `📷 去背就緒 (${initRes.backend})`;
     } else {
@@ -1335,6 +1339,12 @@ function renderSettingsModal(): void {
       </div>
 
       <div class="setting-card">
+        <strong>🦴 骨架追蹤去背 (防路人干擾)</strong>
+        <label><input id="set-pose-tracking" type="checkbox" ${settings.usePoseTracking ? 'checked' : ''} /> 啟用骨架追蹤 (預設開啟)</label>
+        <span style="font-size:11px;color:var(--text-muted);">開啟可自動忽略後方沙發或走動路人；關閉則改用輕量純去背（較省電）。</span>
+      </div>
+
+      <div class="setting-card">
         <strong>⚡ 牆前隨機觸碰球 (Bonus / Sabotage Orbs)</strong>
         <label>啟用關卡：
           <select id="set-orb-stage" style="padding:4px;border-radius:6px;background:#0f172a;color:#fff;">
@@ -1406,6 +1416,15 @@ function renderSettingsModal(): void {
     settings.unlockAllStages = (e.target as HTMLInputElement).checked;
     saveSettings(settings);
     renderHomeSelectors();
+  });
+
+  document.getElementById('set-pose-tracking')!.addEventListener('change', (e) => {
+    settings.usePoseTracking = (e.target as HTMLInputElement).checked;
+    saveSettings(settings);
+    if (visionSegmenter.isReady() && !visionSegmenter.isDemoMode()) {
+      visionSegmenter.dispose();
+      cameraInitStarted = false;
+    }
   });
 
   document.getElementById('set-orb-stage')!.addEventListener('change', (e) => {
