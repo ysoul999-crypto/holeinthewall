@@ -18,7 +18,6 @@ import {
   generateStageDeck,
   getStageConfig,
 } from '../levels';
-import { mirrorShapes, placeShapesInZone } from '../levels/poseBuilder';
 import { beatEngine } from '../audio/beatEngine';
 import { hostAnnouncer } from '../audio/announcer';
 import { MASK_W, visionSegmenter } from '../vision/segmenter';
@@ -116,7 +115,7 @@ function computeRank(avgFitRate: number): RankGrade {
 const SABOTAGE_LABELS: Record<SabotageType, string> = {
   smoke_screen: '🌫️ 煙霧干擾！',
   bomb_attack: '💣 炸彈陷阱！',
-  mirror_hole: '🪞 洞口左右鏡像！',
+  direct_damage: '💥 氣功直擊！-12 HP',
   tight_threshold: '🎯 判定門檻提高！',
 };
 
@@ -161,6 +160,10 @@ export class GameSession {
     effectLabel: string;
     untilMs: number;
   } | null = null;
+  private directHitNotice: {
+    p1: { text: string; untilMs: number } | null;
+    p2: { text: string; untilMs: number } | null;
+  } = { p1: null, p2: null };
   private nextOrbShieldBonus = 0;
 
   private wallSolidMask: Uint8Array | null = null;
@@ -289,30 +292,7 @@ export class GameSession {
   }
 
   private getActiveQuestionWithSabotage(): StageQuestion | null {
-    const base = this.deck[this.questionIdx];
-    if (!base) return null;
-
-    // Apply mirror_hole sabotage in Duo Versus if targeting P1 or P2
-    if (this.isVersus && base.p1Shapes && base.p2Shapes) {
-      const mirrorP1 = this.activeSabotages.some(
-        (s) => s.target === 'p1' && s.type === 'mirror_hole',
-      );
-      const mirrorP2 = this.activeSabotages.some(
-        (s) => s.target === 'p2' && s.type === 'mirror_hole',
-      );
-      if (mirrorP1 || mirrorP2) {
-        const p1s = mirrorP1 ? placeShapesInZone(mirrorShapes(base.p1Shapes, 0.26), 'p1', 1.0) : base.p1Shapes;
-        const p2s = mirrorP2 ? placeShapesInZone(mirrorShapes(base.p2Shapes, 0.74), 'p2', 1.0) : base.p2Shapes;
-        return {
-          ...base,
-          mirrored: true,
-          shapes: [...p1s, ...p2s],
-          p1Shapes: p1s,
-          p2Shapes: p2s,
-        };
-      }
-    }
-    return base;
+    return this.deck[this.questionIdx] ?? null;
   }
 
   private spawnOrbsForWall(): void {
@@ -648,6 +628,16 @@ export class GameSession {
     this.renderer.updateAndDrawParticles(ctx);
     this.renderer.updateAndDrawKiBeams(ctx, canvasW, canvasH, nowMs);
 
+    // Show immediate Chinese HP-loss warning on the victim's side when hit by direct_damage
+    if (this.isVersus) {
+      for (const side of ['p1', 'p2'] as const) {
+        const notice = this.directHitNotice[side];
+        if (notice && nowMs < notice.untilMs) {
+          this.renderer.renderVictimSabotageWarning(ctx, canvasW, canvasH, side, [notice.text], nowMs);
+        }
+      }
+    }
+
     if (this.flashColor && nowMs < this.flashUntilMs) {
       const alpha = 0.42 * ((this.flashUntilMs - nowMs) / 320);
       ctx.save();
@@ -832,7 +822,7 @@ export class GameSession {
     _canvasH: number,
     nowMs: number,
   ): void {
-    const types: SabotageType[] = ['smoke_screen', 'bomb_attack', 'mirror_hole', 'tight_threshold'];
+    const types: SabotageType[] = ['smoke_screen', 'bomb_attack', 'direct_damage', 'tight_threshold'];
     const type = types[Math.floor(Math.random() * types.length)];
     attacker.sabotageHits += 1;
     beatEngine.triggerSabotageSweep();
@@ -852,6 +842,22 @@ export class GameSession {
     // Launch Dragon Ball Kamehameha-style Ki Beam from attacker to target!
     const fromSide: 'p1' | 'p2' = target === 'p2' ? 'p1' : 'p2';
     this.renderer.spawnKiBeam(fromSide, target, nowMs);
+
+    if (type === 'direct_damage' && this.p2) {
+      const victim = target === 'p1' ? this.p1 : this.p2;
+      const dmg = this.currentStage >= 8 ? 15 : 12;
+      victim.hp = Math.max(0, victim.hp - dmg);
+      this.screenShakeUntilMs = nowMs + 380;
+      beatEngine.playJudgmentSfx('MISS', 0);
+      this.directHitNotice[target] = {
+        text: `💥 被 ${attackerLabel} 氣功擊中！-${dmg} HP`,
+        untilMs: nowMs + 2400,
+      };
+      if (victim.hp <= 0) {
+        this.finishSession();
+      }
+      return;
+    }
 
     this.activeSabotages.push({
       target,

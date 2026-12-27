@@ -13,7 +13,7 @@ export type JudgmentGrade = 'PERFECT' | 'GREAT' | 'GOOD' | 'MISS';
 
 export type RankGrade = 'S' | 'A' | 'B' | 'C';
 
-export type SabotageType = 'smoke_screen' | 'bomb_attack' | 'mirror_hole' | 'tight_threshold';
+export type SabotageType = 'smoke_screen' | 'bomb_attack' | 'direct_damage' | 'tight_threshold';
 
 export interface ActiveSabotage {
   target: 'p1' | 'p2';
