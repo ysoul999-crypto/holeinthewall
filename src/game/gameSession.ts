@@ -11,7 +11,7 @@ import {
   SabotageType,
   StageConfig,
 } from '../types/game';
-import { StageQuestion } from '../levels/types';
+import { HoleShape, StageQuestion } from '../levels/types';
 import {
   QUESTIONS_PER_STAGE,
   TOTAL_STAGES,
@@ -293,8 +293,47 @@ export class GameSession {
     }
   }
 
+  private adaptShapesForSmallRoom(shapes: HoleShape[], maxW = 0.36): HoleShape[] {
+    let minX = 1;
+    let maxX = 0;
+    for (const s of shapes) {
+      if (s.type === 'circle') {
+        minX = Math.min(minX, s.cx - s.r);
+        maxX = Math.max(maxX, s.cx + s.r);
+      } else if (s.type === 'ellipse') {
+        minX = Math.min(minX, s.cx - s.rx);
+        maxX = Math.max(maxX, s.cx + s.rx);
+      } else if (s.type === 'capsule') {
+        minX = Math.min(minX, s.x1 - s.r, s.x2 - s.r);
+        maxX = Math.max(maxX, s.x1 + s.r, s.x2 + s.r);
+      } else if (s.type === 'rect') {
+        minX = Math.min(minX, s.x);
+        maxX = Math.max(maxX, s.x + s.w);
+      } else if (s.type === 'polygon') {
+        for (const [px] of s.points) {
+          minX = Math.min(minX, px);
+          maxX = Math.max(maxX, px);
+        }
+      }
+    }
+    if (minX > maxX) {
+      minX = 0.35;
+      maxX = 0.65;
+    }
+    const cx = (minX + maxX) * 0.5;
+    const w = Math.min(maxW, Math.max(0.22, (maxX - minX) * 0.72));
+    return [...shapes, { type: 'rect', x: cx - w * 0.5, y: 0.60, w, h: 0.44, rx: 0.04 }];
+  }
+
   private getActiveQuestionWithSabotage(): StageQuestion | null {
-    return this.deck[this.questionIdx] ?? null;
+    const base = this.deck[this.questionIdx] ?? null;
+    if (!base || !this.settings.smallRoomMode) return base;
+    if (this.isDuo && base.p1Shapes && base.p2Shapes) {
+      const p1s = this.adaptShapesForSmallRoom(base.p1Shapes, 0.28);
+      const p2s = this.adaptShapesForSmallRoom(base.p2Shapes, 0.28);
+      return { ...base, shapes: [...p1s, ...p2s], p1Shapes: p1s, p2Shapes: p2s };
+    }
+    return { ...base, shapes: this.adaptShapesForSmallRoom(base.shapes, 0.38) };
   }
 
   private spawnOrbsForWall(): void {
@@ -464,7 +503,7 @@ export class GameSession {
     }
 
     if (this.phase === 'calibrating') {
-      const calib = checkCalibrationReady(playerMask, this.isDuo);
+      const calib = checkCalibrationReady(playerMask, this.isDuo, this.settings.smallRoomMode);
       if (calib.ready) {
         this.calibHoldMs += dtMs;
         if (this.calibHoldMs >= 1600) {

@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   orbStartStage: 5,
   decoyOrbRate: 0.25,
   usePoseTracking: true,
+  smallRoomMode: false,
   lastSoloName: '玩家1',
   lastDuoName: 'P1 & P2',
 };

@@ -56,6 +56,8 @@ export interface GameSettings {
   decoyOrbRate: number;
   /** Use MediaPipe PoseLandmarker multi-pose tracking to ignore background passersby (default true) */
   usePoseTracking: boolean;
+  /** Small living room mode: upper-body calibration & wider grounded lower-body holes (default false) */
+  smallRoomMode: boolean;
   lastSoloName: string;
   lastDuoName: string;
 }

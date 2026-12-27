@@ -1339,9 +1339,10 @@ function renderSettingsModal(): void {
       </div>
 
       <div class="setting-card">
-        <strong>🦴 骨架追蹤去背 (防路人干擾)</strong>
-        <label><input id="set-pose-tracking" type="checkbox" ${settings.usePoseTracking ? 'checked' : ''} /> 啟用骨架追蹤 (預設開啟)</label>
-        <span style="font-size:11px;color:var(--text-muted);">開啟可自動忽略後方沙發或走動路人；關閉則改用輕量純去背（較省電）。</span>
+        <strong>🦴 骨架追蹤與空間模式</strong>
+        <label><input id="set-pose-tracking" type="checkbox" ${settings.usePoseTracking ? 'checked' : ''} /> 啟用骨架追蹤 (忽略沙發與後方路人)</label>
+        <label><input id="set-small-room" type="checkbox" ${settings.smallRoomMode ? 'checked' : ''} /> 🛋️ 小客廳模式 (免拍到腳掌，預設關閉)</label>
+        <span style="font-size:11px;color:var(--text-muted);">小客廳模式開啟後只須上半身入鏡，牆洞下半身會自動放寬敞開。</span>
       </div>
 
       <div class="setting-card">
@@ -1425,6 +1426,12 @@ function renderSettingsModal(): void {
       visionSegmenter.dispose();
       cameraInitStarted = false;
     }
+  });
+
+  document.getElementById('set-small-room')!.addEventListener('change', (e) => {
+    settings.smallRoomMode = (e.target as HTMLInputElement).checked;
+    saveSettings(settings);
+    activeSession?.updateSettings(settings);
   });
 
   document.getElementById('set-orb-stage')!.addEventListener('change', (e) => {

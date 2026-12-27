@@ -264,6 +264,7 @@ function checkPlayerInBox(
   playerMask: Uint8Array,
   xMin: number,
   xMax: number,
+  smallRoomMode = false,
 ): { ok: boolean; hint: string } {
   let bodyPx = 0;
   let headPx = 0; // y: 0.06 .. 0.34
@@ -290,30 +291,46 @@ function checkPlayerInBox(
   if (topClipPx > 90) {
     return { ok: false, hint: '頭頂太高貼邊了，請稍微退後一點' };
   }
-  if (headPx < 25 || torsoPx < 85 || legsPx < 45) {
-    return { ok: false, hint: '請稍微退後，讓頭、身體與雙腳都進入畫面' };
+  if (headPx < 25 || torsoPx < (smallRoomMode ? 70 : 85) || (!smallRoomMode && legsPx < 45)) {
+    return {
+      ok: false,
+      hint: smallRoomMode
+        ? '請讓頭部與上半身都進入畫面內'
+        : '請稍微退後，讓頭、身體與雙腳都進入畫面',
+    };
   }
 
-  return { ok: true, hint: '全身已入鏡！請雙手同時觸碰高處開始鍵' };
+  return {
+    ok: true,
+    hint: smallRoomMode
+      ? '上半身已入鏡！請雙手同時觸碰高處開始鍵'
+      : '全身已入鏡！請雙手同時觸碰高處開始鍵',
+  };
 }
 
 /**
- * Calibration check: requires full body in frame AND both hands touching the high START buttons.
+ * Calibration check: requires body in frame AND both hands touching the high START buttons.
  */
-export function checkCalibrationReady(playerMask: Uint8Array, isDuo: boolean): CalibrationStatus {
+export function checkCalibrationReady(
+  playerMask: Uint8Array,
+  isDuo: boolean,
+  smallRoomMode = false,
+): CalibrationStatus {
   const targets = getCalibrationTargets(isDuo);
   const hits = targets.map((t) => isStartButtonTouched(playerMask, t));
   const allTouched = hits.every(Boolean);
 
   if (!isDuo) {
-    const res = checkPlayerInBox(playerMask, 32, 224);
+    const res = checkPlayerInBox(playerMask, 32, 224, smallRoomMode);
     if (!res.ok) {
       return { ready: false, hint: res.hint, targets, hits };
     }
     if (!allTouched) {
       return {
         ready: false,
-        hint: '全身已入鏡！請雙手舉高同時觸碰上方兩個「開始鍵」2 秒',
+        hint: smallRoomMode
+          ? '上半身已入鏡！請雙手舉高同時觸碰上方兩個「開始鍵」2 秒'
+          : '全身已入鏡！請雙手舉高同時觸碰上方兩個「開始鍵」2 秒',
         targets,
         hits,
       };
@@ -343,13 +360,15 @@ export function checkCalibrationReady(playerMask: Uint8Array, isDuo: boolean): C
     };
   }
 
-  const p1 = checkPlayerInBox(playerMask, 8, 120);
-  const p2 = checkPlayerInBox(playerMask, 136, 248);
+  const p1 = checkPlayerInBox(playerMask, 8, 120, smallRoomMode);
+  const p2 = checkPlayerInBox(playerMask, 136, 248, smallRoomMode);
 
   if (!p1.ok && !p2.ok) {
     return {
       ready: false,
-      hint: 'P1 與 P2 請退後站入左右框內（需看到頭與雙腳）',
+      hint: smallRoomMode
+        ? 'P1 與 P2 請站入左右框內（需看到頭與上半身）'
+        : 'P1 與 P2 請退後站入左右框內（需看到頭與雙腳）',
       targets,
       hits,
     };
