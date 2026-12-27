@@ -93,9 +93,11 @@ export function evaluateWallFit(
     }
   }
 
-  // If player stepped completely out of frame/zone, count as 0%
+  // Require at least ~2.2% of the zone to be occupied by a real player body;
+  // if the player disappeared from the screen/zone (or only tiny noise remains), force 0% (MISS).
+  const minRequiredPixels = Math.max(260, Math.round((xEnd - xStart) * MASK_H * 0.022));
   const fitRate =
-    totalPlayerPixels < 80
+    totalPlayerPixels < minRequiredPixels
       ? 0
       : Math.max(0, Math.min(100, (1 - overlapPixels / totalPlayerPixels) * 100));
 
