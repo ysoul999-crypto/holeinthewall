@@ -105,4 +105,13 @@ export interface GameSessionResult {
   winner?: 'P1' | 'P2' | 'DRAW';
   p1Stats?: PlayerRoundStats;
   p2Stats?: PlayerRoundStats;
+  /** Top 5 funniest/weirdest pose snapshots captured during gameplay */
+  topSnapshots?: Array<{
+    dataUrl: string;
+    poseName: string;
+    grade: JudgmentGrade;
+    fitRate: number;
+    comedyScore: number;
+    funnyBadge: string;
+  }>;
 }

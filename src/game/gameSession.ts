@@ -33,6 +33,7 @@ import {
 } from './collision';
 import { WallRenderer } from './wallRenderer';
 import { unlockStageUpTo } from '../storage/settings';
+import { PoseSnapshot, capturePoseSnapshot, getTopFunnySnapshots } from './poseSnapshots';
 
 export type SessionPhase =
   | 'calibrating'
@@ -77,6 +78,7 @@ export interface HudSnapshot {
     effectLabel: string;
   } | null;
   hostSubtitle: string | null;
+  stageTopSnapshots: PoseSnapshot[];
 }
 
 function createInitialStats(): PlayerRoundStats {
@@ -164,6 +166,8 @@ export class GameSession {
   private wallSolidMask: Uint8Array | null = null;
   private audienceTriggeredThisWall = false;
   private missCollisionMask: Uint8Array | null = null;
+  private allSnapshots: PoseSnapshot[] = [];
+  private stageSnapshots: PoseSnapshot[] = [];
   private missFreezeUntilMs = 0;
   private kickPulse = 1.0;
   private screenShakeUntilMs = 0;
@@ -232,6 +236,7 @@ export class GameSession {
   }
 
   private beginCountdown(): void {
+    this.stageSnapshots = [];
     hostAnnouncer.trigger('ready', { priority: true });
     void beatEngine.startMusic();
     this.beginWallCountdown();
@@ -868,6 +873,18 @@ export class GameSession {
         atMs: nowMs,
       };
 
+      const qName = this.deck[this.questionIdx]?.name ?? '對戰姿勢';
+      const snap = capturePoseSnapshot(
+        visionSegmenter.getVideoElement(),
+        visionSegmenter.isDemoMode(),
+        playerMask,
+        qName,
+        resP1.grade === 'MISS' || resP2.grade === 'MISS' ? 'MISS' : resP1.grade,
+        (resP1.fitRate + resP2.fitRate) * 0.5,
+      );
+      this.stageSnapshots.push(snap);
+      this.allSnapshots.push(snap);
+
       const anyMiss = resP1.grade === 'MISS' || resP2.grade === 'MISS';
       const bestCombo = Math.max(this.p1.combo, this.p2.combo);
       beatEngine.playJudgmentSfx(
@@ -913,6 +930,17 @@ export class GameSession {
       combo: this.p1.combo,
       atMs: nowMs,
     };
+    const qName = this.deck[this.questionIdx]?.name ?? '姿勢挑戰';
+    const snap = capturePoseSnapshot(
+      visionSegmenter.getVideoElement(),
+      visionSegmenter.isDemoMode(),
+      playerMask,
+      qName,
+      res.grade,
+      res.fitRate,
+    );
+    this.stageSnapshots.push(snap);
+    this.allSnapshots.push(snap);
     beatEngine.playJudgmentSfx(res.grade, this.p1.combo);
 
     if (res.grade === 'MISS') {
@@ -1115,6 +1143,7 @@ export class GameSession {
       winner,
       p1Stats: this.p1,
       p2Stats: this.p2 ?? undefined,
+      topSnapshots: getTopFunnySnapshots(this.allSnapshots, 5),
     });
   }
 
@@ -1149,6 +1178,8 @@ export class GameSession {
             }
           : null,
       hostSubtitle: hostAnnouncer.getSubtitle(nowMs),
+      stageTopSnapshots:
+        this.phase === 'stage_break' ? getTopFunnySnapshots(this.stageSnapshots, 5) : [],
     });
   }
 

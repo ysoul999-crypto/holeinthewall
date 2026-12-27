@@ -651,11 +651,35 @@ function renderHud(snap: HudSnapshot): void {
   if (nextJudgeKey !== lastJudgeRenderKey) {
     lastJudgeRenderKey = nextJudgeKey;
     if (snap.phase === 'stage_break') {
+      const snaps = snap.stageTopSnapshots;
+      const tilts = ['-3deg', '2.5deg', '-2deg', '3deg', '-1.5deg'];
+      const galleryHtml =
+        snaps.length > 0
+          ? `<div class="funny-gallery-wrap" style="margin-top:10px;max-width:700px;">
+              <div style="font-size:13px;font-weight:900;color:#f472b6;">📸 本關最爆笑 Top ${snaps.length} 瞬間</div>
+              <div class="funny-gallery-grid">
+                ${snaps
+                  .map(
+                    (s, idx) => `
+                  <div class="polaroid-card" style="--tilt:${tilts[idx % tilts.length]};--delay:${idx * 0.08}s;">
+                    <img src="${s.dataUrl}" alt="${s.poseName}" />
+                    <div class="polaroid-badge">#${idx + 1} ${s.funnyBadge}</div>
+                    <div class="polaroid-meta"><span>${s.poseName}</span><span>${s.grade}</span></div>
+                  </div>
+                `,
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : '';
       judgeEl.innerHTML = `
-        <div class="hud-box" style="padding:14px 24px;border-color:var(--gold);background:rgba(15,23,42,0.9);">
-          <div style="font-size:20px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
-          <div style="font-size:28px;font-weight:900;color:var(--gold);margin-top:4px;">即將進入 ${snap.stageCfg.title}</div>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">將手伸向右側圓框保持碰觸 3 秒即可進入下一關</div>
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div class="hud-box" style="padding:12px 22px;border-color:var(--gold);background:rgba(15,23,42,0.92);">
+            <div style="font-size:18px;font-weight:900;color:var(--green);">🎉 上一關通過！休息一下</div>
+            <div style="font-size:24px;font-weight:900;color:var(--gold);margin-top:2px;">即將進入 ${snap.stageCfg.title}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">將手伸向右側圓框保持碰觸 3 秒即可進入下一關</div>
+          </div>
+          ${galleryHtml}
         </div>
       `;
     } else if (snap.phase === 'wall_countdown') {
@@ -746,6 +770,28 @@ function renderResultsModal(res: GameSessionResult): void {
     ${
       res.unlockedNextStage
         ? `<div class="pill-badge" style="align-self:flex-start;">🔓 已達成 B 級以上！解鎖 Stage ${res.unlockedNextStage}</div>`
+        : ''
+    }
+
+    ${
+      res.topSnapshots && res.topSnapshots.length > 0
+        ? `<div class="funny-gallery-wrap">
+            <div style="font-size:14px;font-weight:900;color:#f472b6;">🎬 本場最爆笑 Top ${res.topSnapshots.length} 姿勢精選</div>
+            <div class="funny-gallery-grid">
+              ${res.topSnapshots
+                .map((s, idx) => {
+                  const tilts = ['-3deg', '2.5deg', '-2deg', '3deg', '-1.5deg'];
+                  return `
+                    <div class="polaroid-card" style="--tilt:${tilts[idx % tilts.length]};--delay:${idx * 0.09}s;">
+                      <img src="${s.dataUrl}" alt="${s.poseName}" />
+                      <div class="polaroid-badge">#${idx + 1} ${s.funnyBadge}</div>
+                      <div class="polaroid-meta"><span>${s.poseName}</span><span>${s.grade}</span></div>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>`
         : ''
     }
 
