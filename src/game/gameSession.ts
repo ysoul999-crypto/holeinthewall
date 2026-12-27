@@ -379,8 +379,15 @@ export class GameSession {
       this.isDuo,
     );
 
-    // Subtle cinematic stage vignette
-    this.renderer.renderStageVignette(ctx, canvasW, canvasH);
+    // Subtle cinematic stage vignette (deepens with final-sprint tension!)
+    let vignetteTension = 0;
+    if (this.phase === 'playing') {
+      const { scale } = beatEngine.getWallProgress();
+      vignetteTension = Math.max(0, Math.min(1, (scale - 0.70) / 0.30));
+    } else if (this.phase === 'miss_freeze') {
+      vignetteTension = 0.7;
+    }
+    this.renderer.renderStageVignette(ctx, canvasW, canvasH, vignetteTension, nowMs);
 
     // Compute real-time player outline danger state
     let outlineState: 'safe' | 'warn' | 'danger' = 'safe';

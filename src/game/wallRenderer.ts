@@ -246,19 +246,28 @@ export class WallRenderer {
     ctx: CanvasRenderingContext2D,
     canvasW: number,
     canvasH: number,
+    tension = 0,
+    nowMs = 0,
   ): void {
     const cx = canvasW * 0.5;
     const cy = canvasH * 0.5;
+    const clampedTension = Math.max(0, Math.min(1, tension));
+    const pulse = clampedTension > 0 ? 0.8 + 0.2 * Math.sin(nowMs * 0.022) : 1;
+    const innerRadius = canvasW * (0.30 - clampedTension * 0.09);
+    const outerAlpha = 0.52 + clampedTension * 0.28 * pulse;
     const grad = ctx.createRadialGradient(
       cx,
       cy,
-      canvasW * 0.30,
+      innerRadius,
       cx,
       cy,
       canvasW * 0.72,
     );
     grad.addColorStop(0, 'rgba(9, 14, 26, 0)');
-    grad.addColorStop(1, 'rgba(9, 14, 26, 0.52)');
+    if (clampedTension > 0.05) {
+      grad.addColorStop(0.72, `rgba(127, 29, 29, ${(0.24 * clampedTension * pulse).toFixed(3)})`);
+    }
+    grad.addColorStop(1, `rgba(9, 14, 26, ${outerAlpha.toFixed(3)})`);
     ctx.save();
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvasW, canvasH);
@@ -529,19 +538,55 @@ export class WallRenderer {
     const y = bottomY - h;
 
     ctx.save();
-    // Single fast 3D extruded depth pass (no expensive shadowBlur per frame for 60fps smoothness!)
-    const depth = Math.max(4, 18 * (0.25 + t * 0.75));
-    ctx.globalAlpha = Math.min(0.95, 0.72 + t * 0.23);
-    ctx.drawImage(this.wallDepthCanvas, x - depth * 0.45, y - depth * 0.55, w, h);
 
-    ctx.globalAlpha = Math.min(0.97, 0.80 + t * 0.17);
+    // 1. Faint runway floor reflection when wall is still far away (fades out as it approaches)
+    if (!isMissFreeze && rawT < 0.72 && bottomY < canvasH) {
+      const reflAlpha = 0.24 * (1 - rawT / 0.72);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, bottomY, canvasW, canvasH - bottomY);
+      ctx.clip();
+      ctx.globalAlpha = reflAlpha;
+      ctx.translate(x, bottomY);
+      ctx.scale(1, -0.38);
+      ctx.drawImage(this.wallCanvas, 0, -h, w, h);
+      ctx.restore();
+    }
+
+    // 2. Four-layer stacked 3D depth extrusion for rich side thickness
+    const totalDepth = Math.max(6, 26 * (0.28 + t * 0.72));
+    for (let layer = 4; layer >= 1; layer--) {
+      const frac = layer / 4;
+      ctx.globalAlpha = Math.min(0.92, (0.42 + (4 - layer) * 0.14) * (0.78 + t * 0.22));
+      ctx.drawImage(
+        this.wallDepthCanvas,
+        x - totalDepth * 0.48 * frac,
+        y - totalDepth * 0.56 * frac,
+        w,
+        h,
+      );
+    }
+
+    // 3. Front pink wall face
+    ctx.globalAlpha = Math.min(0.97, 0.82 + t * 0.15);
     ctx.drawImage(this.wallCanvas, x, y, w, h);
 
+    // 4. Border & final-sprint pulsing glow
     if (isMissFreeze) {
       ctx.strokeStyle = '#ef4444';
       ctx.lineWidth = 8;
       ctx.strokeRect(x, y, w, h);
     } else {
+      if (rawT >= 0.65) {
+        const sprint = (rawT - 0.65) / 0.35;
+        const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.025);
+        ctx.save();
+        ctx.globalAlpha = (0.35 + 0.5 * sprint) * pulse;
+        ctx.strokeStyle = sprint > 0.55 ? '#fb7185' : '#fde047';
+        ctx.lineWidth = 6 + sprint * 12 * pulse;
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      }
       ctx.strokeStyle = accentColor;
       ctx.lineWidth = Math.max(2, 5 * (0.3 + t * 0.7));
       ctx.strokeRect(x, y, w, h);
