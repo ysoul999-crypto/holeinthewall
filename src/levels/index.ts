@@ -28,7 +28,7 @@ export const STAGE_CONFIGS: StageConfig[] = [
   { stage: 11, title: 'Stage 11・鏡像迷宮幻影', subtitle: '左右隨機鏡像＋斜切雷射閃避', bpm: 140, beatsPerWall: 6, thresholdShift: 1, chiselRoughness: 0.95, wallTint: '#e15b86', accentColor: '#22d3ee', synthStyle: 'mirror' },
   { stage: 12, title: 'Stage 12・雜技馬戲團', subtitle: '燕子平衡、芭蕾墊腳、哥薩克踢', bpm: 144, beatsPerWall: 6, thresholdShift: 1, chiselRoughness: 0.95, wallTint: '#e15b86', accentColor: '#06b6d4', synthStyle: 'mirror' },
   { stage: 13, title: 'Stage 13・鬼屋大驚嚇', subtitle: '木乃伊、幽靈斜飛、蜘蛛人低伏', bpm: 148, beatsPerWall: 5, thresholdShift: 1, chiselRoughness: 0.9, wallTint: '#e15b86', accentColor: '#fb923c', synthStyle: 'turbo' },
-  { stage: 14, title: 'Stage 14・網路迷因大亂鬥', subtitle: 'Dab、T-Pose、JoJo立、蜘蛛人互指', bpm: 152, beatsPerWall: 5, thresholdShift: 2, chiselRoughness: 0.9, wallTint: '#e15b86', accentColor: '#f97316', synthStyle: 'turbo' },
+  { stage: 14, title: 'Stage 14・網路迷因大亂鬥', subtitle: '科目三、閃身步、狗熊哆嗦毛、KPOP', bpm: 152, beatsPerWall: 5, thresholdShift: 2, chiselRoughness: 0.9, wallTint: '#e15b86', accentColor: '#f97316', synthStyle: 'turbo' },
   { stage: 15, title: 'Stage 15・極限體能王', subtitle: '4 拍極速窄洞＋連環深蹲踢', bpm: 156, beatsPerWall: 4, thresholdShift: 2, chiselRoughness: 0.9, wallTint: '#e15b86', accentColor: '#f87171', synthStyle: 'boss' },
   { stage: 16, title: 'Stage 16・最終綜藝大魔王', subtitle: '162 BPM 全主題地獄混搭', bpm: 162, beatsPerWall: 4, thresholdShift: 2, chiselRoughness: 0.9, wallTint: '#e15b86', accentColor: '#ef4444', synthStyle: 'boss' },
 ];
