@@ -324,21 +324,50 @@ export class WallRenderer {
     ctx.restore();
   }
 
-  private getRunwayGeometry(canvasW: number, canvasH: number, isDuo: boolean) {
+  private getRunwayGeometry(
+    canvasW: number,
+    canvasH: number,
+    isDuo: boolean,
+    canvasEl?: HTMLCanvasElement,
+  ) {
     const cx = canvasW * 0.5;
+    // Account for CSS `object-fit: cover` vertical cropping on wide mobile screens (e.g. iPhone 11 19.5:9)
+    let visibleTopY = 0;
+    let visibleBottomY = canvasH;
+    if (canvasEl && canvasEl.clientWidth > 0 && canvasEl.clientHeight > 0) {
+      const displayAspect = canvasEl.clientWidth / canvasEl.clientHeight;
+      const canvasAspect = canvasW / canvasH;
+      if (displayAspect > canvasAspect + 0.02) {
+        const visibleHFrac = canvasAspect / displayAspect;
+        visibleTopY = canvasH * (1 - visibleHFrac) * 0.5;
+        visibleBottomY = canvasH * (1 + visibleHFrac) * 0.5;
+      }
+    }
+    const visibleH = visibleBottomY - visibleTopY;
+
     const halfTopRatio = isDuo ? 0.17 : 0.14;
     const railLeftTopX = cx - canvasW * halfTopRatio;
     const railRightTopX = cx + canvasW * halfTopRatio;
     const topWallH = (railRightTopX - railLeftTopX) * (9 / 16);
-    // Ensure the far-end wall + truss gate sit completely inside the screen below top HUD (~14% H)
+    // Ensure the far-end wall + truss gate sit completely inside the visible screen below top HUD (~14%)
     const trackTopY = Math.min(
-      canvasH * 0.58,
-      Math.max(canvasH * 0.48, topWallH + canvasH * 0.14),
+      visibleTopY + visibleH * 0.58,
+      Math.max(visibleTopY + visibleH * 0.48, visibleTopY + topWallH + visibleH * 0.14),
     );
-    const frontFloorY = canvasH;
+    const frontFloorY = visibleBottomY;
     const railLeftBotX = 0;
     const railRightBotX = canvasW;
-    return { cx, trackTopY, frontFloorY, railLeftTopX, railRightTopX, railLeftBotX, railRightBotX };
+    return {
+      cx,
+      trackTopY,
+      frontFloorY,
+      visibleTopY,
+      visibleH,
+      railLeftTopX,
+      railRightTopX,
+      railLeftBotX,
+      railRightBotX,
+    };
   }
 
   /**
@@ -359,12 +388,14 @@ export class WallRenderer {
     const {
       cx,
       trackTopY,
+      frontFloorY,
+      visibleH,
       railLeftTopX,
       railRightTopX,
       railLeftBotX,
       railRightBotX,
-    } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
-    const cacheKey = `${canvasW}x${canvasH}_${accentColor}_${isDuo}`;
+    } = this.getRunwayGeometry(canvasW, canvasH, isDuo, ctx.canvas);
+    const cacheKey = `${canvasW}x${canvasH}_${Math.round(frontFloorY)}_${accentColor}_${isDuo}`;
     if (cacheKey !== this.studioCacheKey) {
       this.studioCacheKey = cacheKey;
       this.studioCacheCanvas.width = canvasW;
@@ -441,13 +472,13 @@ export class WallRenderer {
       // 5. Red "PLAY AREA" mat at front (wide enough for 2 players in Duo mode!)
       const deckW = canvasW * (isDuo ? 0.90 : 0.66);
       const deckX = cx - deckW / 2;
-      const deckY = canvasH * 0.87;
+      const deckY = frontFloorY - visibleH * 0.12;
       sctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
       sctx.beginPath();
       sctx.moveTo(deckX + 22, deckY);
       sctx.lineTo(deckX + deckW - 22, deckY);
-      sctx.lineTo(deckX + deckW, canvasH);
-      sctx.lineTo(deckX, canvasH);
+      sctx.lineTo(deckX + deckW, frontFloorY);
+      sctx.lineTo(deckX, frontFloorY);
       sctx.closePath();
       sctx.fill();
 
@@ -461,7 +492,7 @@ export class WallRenderer {
       sctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
       sctx.font = '900 20px ui-monospace, SFMono-Regular, monospace';
       sctx.textAlign = 'center';
-      sctx.fillText('PLAY AREA', cx, canvasH * 0.95);
+      sctx.fillText('PLAY AREA', cx, frontFloorY - visibleH * 0.045);
     }
 
     ctx.save();
@@ -583,7 +614,7 @@ export class WallRenderer {
       railRightTopX,
       railLeftBotX,
       railRightBotX,
-    } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
+    } = this.getRunwayGeometry(canvasW, canvasH, isDuo, ctx.canvas);
 
     // Map scale [0.20..1.00] -> smooth 3D perspective progress t [0..1] (never overshoot past bottom edge)
     const rawT = Math.max(0, Math.min(1.0, (scale - 0.2) / 0.8));
