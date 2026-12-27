@@ -541,13 +541,18 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
 
   const loop = (nowMs: number) => {
     if (!activeSession) return;
-    activeSession.tick(ctx, canvas.width, canvas.height, null, nowMs);
+    if (!document.hidden) {
+      activeSession.tick(ctx, canvas.width, canvas.height, null, nowMs);
+    }
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
 }
 
 function stopActiveGame(): void {
+  lastLeftHudKey = '';
+  lastRightHudKey = '';
+  lastCenterHudKey = '';
   if (activeStageShowcaseCleanup) {
     activeStageShowcaseCleanup();
     activeStageShowcaseCleanup = null;
@@ -699,6 +704,10 @@ function mountFunnyShowcase(
   };
 }
 
+let lastLeftHudKey = '';
+let lastRightHudKey = '';
+let lastCenterHudKey = '';
+
 function renderHud(snap: HudSnapshot): void {
   const leftEl = document.getElementById('hud-left')!;
   const centerEl = document.getElementById('hud-center')!;
@@ -706,48 +715,72 @@ function renderHud(snap: HudSnapshot): void {
   const judgeEl = document.getElementById('judgment-center')!;
   const skipBtn = document.getElementById('btn-skip-calib')!;
 
-  skipBtn.classList.toggle('hidden', snap.phase !== 'calibrating');
-  skipBtn.textContent = '⏭ 略過站位';
+  const isCalib = snap.phase === 'calibrating';
+  skipBtn.classList.toggle('hidden', !isCalib);
+  if (isCalib && skipBtn.textContent !== '⏭ 略過站位') {
+    skipBtn.textContent = '⏭ 略過站位';
+  }
 
   if (snap.phase === 'calibrating' || snap.phase === 'stage_break') {
-    leftEl.classList.add('hidden');
-    rightEl.classList.add('hidden');
+    if (lastLeftHudKey !== 'hidden') {
+      lastLeftHudKey = 'hidden';
+      leftEl.classList.add('hidden');
+    }
+    if (lastRightHudKey !== 'hidden') {
+      lastRightHudKey = 'hidden';
+      rightEl.classList.add('hidden');
+    }
   } else if (snap.mode === 'duo-versus' && snap.p2) {
-    leftEl.classList.remove('hidden');
-    rightEl.classList.remove('hidden');
-    const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
-    leftEl.innerHTML = `
-      <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
-      <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
-      <div class="sabotage-bar-wrap ${kiClass(snap.p1.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p1.sabotageEnergy)}" style="width:${snap.p1.sabotageEnergy}%"></div></div>
-      <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
-    `;
-    rightEl.innerHTML = `
-      <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP</div>
-      <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
-      <div class="sabotage-bar-wrap ${kiClass(snap.p2.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p2.sabotageEnergy)}" style="width:${snap.p2.sabotageEnergy}%"></div></div>
-      <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
-    `;
+    const leftKey = `dv_${snap.p1.hp}_${snap.p1.sabotageEnergy}_${snap.p1.score}`;
+    if (leftKey !== lastLeftHudKey) {
+      lastLeftHudKey = leftKey;
+      leftEl.classList.remove('hidden');
+      const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
+      leftEl.innerHTML = `
+        <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
+        <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
+        <div class="sabotage-bar-wrap ${kiClass(snap.p1.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p1.sabotageEnergy)}" style="width:${snap.p1.sabotageEnergy}%"></div></div>
+        <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
+      `;
+    }
+    const rightKey = `dv2_${snap.p2.hp}_${snap.p2.sabotageEnergy}_${snap.p2.score}`;
+    if (rightKey !== lastRightHudKey) {
+      lastRightHudKey = rightKey;
+      rightEl.classList.remove('hidden');
+      const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
+      rightEl.innerHTML = `
+        <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP</div>
+        <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
+        <div class="sabotage-bar-wrap ${kiClass(snap.p2.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p2.sabotageEnergy)}" style="width:${snap.p2.sabotageEnergy}%"></div></div>
+        <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
+      `;
+    }
   } else {
-    leftEl.classList.remove('hidden');
     const showHp = snap.mode.endsWith('-challenge');
-    leftEl.innerHTML = `
-      <div class="hud-mono hud-score">${snap.p1.score.toLocaleString()}</div>
-      ${
-        snap.p1.combo >= 2
-          ? `<div class="hud-mono hud-combo">${snap.p1.combo} COMBO (${getComboMultiplier(snap.p1.combo).toFixed(1)}x)</div>`
-          : ''
-      }
-      ${
-        showHp
-          ? `<div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
-             <div class="hud-mono" style="font-size:11px;margin-top:2px;">HP ${snap.p1.hp} / ${snap.p1.maxHp}</div>`
-          : ''
-      }
-    `;
-    // Remove BPM/Stage box completely in non-versus modes
-    rightEl.classList.add('hidden');
-    rightEl.innerHTML = '';
+    const leftKey = `s_${snap.p1.score}_${snap.p1.combo}_${showHp ? snap.p1.hp : -1}`;
+    if (leftKey !== lastLeftHudKey) {
+      lastLeftHudKey = leftKey;
+      leftEl.classList.remove('hidden');
+      leftEl.innerHTML = `
+        <div class="hud-mono hud-score">${snap.p1.score.toLocaleString()}</div>
+        ${
+          snap.p1.combo >= 2
+            ? `<div class="hud-mono hud-combo">${snap.p1.combo} COMBO (${getComboMultiplier(snap.p1.combo).toFixed(1)}x)</div>`
+            : ''
+        }
+        ${
+          showHp
+            ? `<div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
+               <div class="hud-mono" style="font-size:11px;margin-top:2px;">HP ${snap.p1.hp} / ${snap.p1.maxHp}</div>`
+            : ''
+        }
+      `;
+    }
+    if (lastRightHudKey !== 'hidden') {
+      lastRightHudKey = 'hidden';
+      rightEl.classList.add('hidden');
+      rightEl.innerHTML = '';
+    }
   }
 
   // Center warnings, flashy sabotage attack banner & host subtitles
@@ -775,7 +808,11 @@ function renderHud(snap: HudSnapshot): void {
   for (const sab of snap.activeSabotages) {
     centerItems.push(`<div class="sabotage-pill">${sab.label}</div>`);
   }
-  centerEl.innerHTML = centerItems.join('');
+  const centerHtml = centerItems.join('');
+  if (centerHtml !== lastCenterHudKey) {
+    lastCenterHudKey = centerHtml;
+    centerEl.innerHTML = centerHtml;
+  }
 
   // Hide bottom-center pose text banner during gameplay & calibration
   const poseBannerEl = document.getElementById('pose-banner')!;

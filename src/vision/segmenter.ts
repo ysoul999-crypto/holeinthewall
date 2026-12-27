@@ -20,7 +20,9 @@ export class VisionSegmenter {
 
   /** Downsampled 256x144 mirrored binary mask (0 = background, 1 = player body) */
   public readonly mask = new Uint8Array(MASK_W * MASK_H);
+  public maskVersion = 0;
   private lastVideoTime = -1;
+  private lastInferenceMs = 0;
 
   // Demo virtual player position
   private demoPhase = 0;
@@ -58,12 +60,15 @@ export class VisionSegmenter {
 
     try {
       onStatus?.('正在請求前鏡頭權限...');
+      const isMobile =
+        /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+        Math.min(window.screen.width, window.screen.height) <= 900;
       this.stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'user' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 },
+          width: { ideal: isMobile ? 960 : 1280 },
+          height: { ideal: isMobile ? 540 : 720 },
+          frameRate: { ideal: isMobile ? 24 : 30, max: 30 },
         },
         audio: false,
       });
@@ -134,19 +139,27 @@ export class VisionSegmenter {
 
   /**
    * Processes current video frame and updates `this.mask` (256x144 mirrored).
+   * `minIntervalMs` throttles MediaPipe GPU/CPU inference to save mobile battery.
    */
-  public updateMask(nowMs: number, isDuo = false): void {
-    if (!this.ready) return;
+  public updateMask(nowMs: number, isDuo = false, minIntervalMs = 36): void {
+    if (!this.ready || document.hidden) return;
 
     if (this.demoMode || !this.video || !this.segmenter) {
+      if (nowMs - this.lastInferenceMs < minIntervalMs) return;
+      this.lastInferenceMs = nowMs;
       this.renderDemoMask(nowMs, isDuo);
+      this.maskVersion++;
       return;
     }
 
     if (this.video.readyState < 2 || this.video.currentTime === this.lastVideoTime) {
       return;
     }
+    if (minIntervalMs > 0 && nowMs - this.lastInferenceMs < minIntervalMs) {
+      return;
+    }
     this.lastVideoTime = this.video.currentTime;
+    this.lastInferenceMs = nowMs;
 
     const result = this.segmenter.segmentForVideo(this.video, nowMs);
     const confMask = result.confidenceMasks?.[0];
@@ -162,6 +175,7 @@ export class VisionSegmenter {
       this.downsampleMirroredCategoryMask(data, srcW, srcH);
     }
     result.close();
+    this.maskVersion++;
   }
 
   private downsampleMirroredFloatMask(src: Float32Array, srcW: number, srcH: number): void {

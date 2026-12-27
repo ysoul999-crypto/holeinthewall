@@ -176,6 +176,8 @@ export class GameSession {
   private screenShakeUntilMs = 0;
   private flashColor: string | null = null;
   private flashUntilMs = 0;
+  private lastPreviewMaskVersion = -1;
+  private cachedOutlineState: 'safe' | 'warn' | 'danger' = 'safe';
 
   private lastJudgmentP1: HudSnapshot['lastJudgmentP1'] = null;
   private lastJudgmentP2: HudSnapshot['lastJudgmentP2'] = null;
@@ -361,8 +363,17 @@ export class GameSession {
     // Decay kick pulse smoothly
     this.kickPulse += (1.0 - this.kickPulse) * 0.18;
 
-    // Update segmentation mask
-    visionSegmenter.updateMask(nowMs, this.isDuo);
+    // Smart MediaPipe throttling: full speed near wall impact, ~26fps during active play, ~12fps during breaks
+    let maskIntervalMs = 36;
+    if (this.phase === 'playing') {
+      const { scale } = beatEngine.getWallProgress();
+      maskIntervalMs = scale >= 0.90 ? 0 : 36;
+    } else if (this.phase === 'stage_break' || this.phase === 'wall_countdown') {
+      maskIntervalMs = 85;
+    } else if (this.phase === 'miss_freeze') {
+      maskIntervalMs = 150;
+    }
+    visionSegmenter.updateMask(nowMs, this.isDuo, maskIntervalMs);
     const playerMask = visionSegmenter.mask;
 
     // Draw mirrored camera feed at 80% visibility
@@ -425,13 +436,18 @@ export class GameSession {
         }
       }
       if (scale >= 0.68) {
-        const previewFit = evaluateWallFit(playerMask, this.wallSolidMask, {
-          thresholdShift: this.stageCfg.thresholdShift,
-          leniencyOffset: this.settings.leniencyOffset,
-          orbShieldBonus: this.nextOrbShieldBonus,
-        });
-        if (previewFit.grade === 'MISS') outlineState = 'danger';
-        else if (previewFit.grade === 'GOOD') outlineState = 'warn';
+        if (visionSegmenter.maskVersion !== this.lastPreviewMaskVersion) {
+          this.lastPreviewMaskVersion = visionSegmenter.maskVersion;
+          const previewFit = evaluateWallFit(playerMask, this.wallSolidMask, {
+            thresholdShift: this.stageCfg.thresholdShift,
+            leniencyOffset: this.settings.leniencyOffset,
+            orbShieldBonus: this.nextOrbShieldBonus,
+          });
+          if (previewFit.grade === 'MISS') this.cachedOutlineState = 'danger';
+          else if (previewFit.grade === 'GOOD') this.cachedOutlineState = 'warn';
+          else this.cachedOutlineState = 'safe';
+        }
+        outlineState = this.cachedOutlineState;
       }
     }
     this.renderer.renderPlayerOutline(ctx, canvasW, canvasH, playerMask, outlineState);

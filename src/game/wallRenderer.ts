@@ -43,8 +43,13 @@ export class WallRenderer {
   private wallDepthCtx: CanvasRenderingContext2D;
   private collisionCanvas: HTMLCanvasElement;
   private collisionCtx: CanvasRenderingContext2D;
+  private collisionImageData: ImageData;
   private outlineCanvas: HTMLCanvasElement;
   private outlineCtx: CanvasRenderingContext2D;
+  private outlineImageData: ImageData;
+  private studioCacheCanvas: HTMLCanvasElement;
+  private studioCacheCtx: CanvasRenderingContext2D;
+  private studioCacheKey = '';
   private cachedWallKey = '';
 
   public particles: Particle[] = [];
@@ -66,11 +71,16 @@ export class WallRenderer {
     this.collisionCanvas.width = MASK_W;
     this.collisionCanvas.height = MASK_H;
     this.collisionCtx = this.collisionCanvas.getContext('2d')!;
+    this.collisionImageData = this.collisionCtx.createImageData(MASK_W, MASK_H);
 
     this.outlineCanvas = document.createElement('canvas');
     this.outlineCanvas.width = MASK_W;
     this.outlineCanvas.height = MASK_H;
     this.outlineCtx = this.outlineCanvas.getContext('2d')!;
+    this.outlineImageData = this.outlineCtx.createImageData(MASK_W, MASK_H);
+
+    this.studioCacheCanvas = document.createElement('canvas');
+    this.studioCacheCtx = this.studioCacheCanvas.getContext('2d')!;
   }
 
   /**
@@ -84,8 +94,9 @@ export class WallRenderer {
     playerMask: Uint8Array,
     dangerState: 'safe' | 'warn' | 'danger',
   ): void {
-    const imgData = this.outlineCtx.createImageData(MASK_W, MASK_H);
+    const imgData = this.outlineImageData;
     const data = imgData.data;
+    data.fill(0);
 
     let r = 34;
     let g = 211;
@@ -314,16 +325,109 @@ export class WallRenderer {
       railLeftBotX,
       railRightBotX,
     } = this.getRunwayGeometry(canvasW, canvasH, isDuo);
-    const poolTopY = canvasH * 0.78;
+    const cacheKey = `${canvasW}x${canvasH}_${accentColor}_${isDuo}`;
+    if (cacheKey !== this.studioCacheKey) {
+      this.studioCacheKey = cacheKey;
+      this.studioCacheCanvas.width = canvasW;
+      this.studioCacheCanvas.height = canvasH;
+      const sctx = this.studioCacheCtx;
+      const poolTopY = canvasH * 0.78;
+
+      // 1. Studio ceiling vignette
+      const topGrad = sctx.createLinearGradient(0, 0, 0, canvasH * 0.26);
+      topGrad.addColorStop(0, 'rgba(9, 14, 28, 0.72)');
+      topGrad.addColorStop(1, 'rgba(9, 14, 28, 0)');
+      sctx.fillStyle = topGrad;
+      sctx.fillRect(0, 0, canvasW, canvasH * 0.26);
+
+      // 4. Subtle turquoise pool flanks outside the runway
+      const poolGrad = sctx.createLinearGradient(0, poolTopY - 30, 0, canvasH);
+      poolGrad.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
+      poolGrad.addColorStop(1, 'rgba(14, 116, 144, 0.42)');
+      sctx.fillStyle = poolGrad;
+      sctx.fillRect(0, poolTopY - 20, canvasW, canvasH - (poolTopY - 20));
+
+      // Yellow semi-transparent runway floor (matching the Brain Wall reference!)
+      const runwayGrad = sctx.createLinearGradient(0, trackTopY, 0, canvasH);
+      runwayGrad.addColorStop(0, 'rgba(250, 204, 21, 0.36)');
+      runwayGrad.addColorStop(1, 'rgba(234, 179, 8, 0.48)');
+      sctx.fillStyle = runwayGrad;
+      sctx.beginPath();
+      sctx.moveTo(railLeftTopX, trackTopY);
+      sctx.lineTo(railRightTopX, trackTopY);
+      sctx.lineTo(railRightBotX, canvasH);
+      sctx.lineTo(railLeftBotX, canvasH);
+      sctx.closePath();
+      sctx.fill();
+
+      // Dashed center line down the yellow runway
+      sctx.save();
+      sctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      sctx.lineWidth = 3;
+      sctx.setLineDash([16, 14]);
+      sctx.beginPath();
+      sctx.moveTo(cx, trackTopY);
+      sctx.lineTo(cx, canvasH * 0.87);
+      sctx.stroke();
+      sctx.restore();
+
+      // White/silver 3D side track curbs
+      const drawRail = (topX: number, botX: number, side: -1 | 1) => {
+        sctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
+        sctx.beginPath();
+        sctx.moveTo(topX, trackTopY);
+        sctx.lineTo(topX + side * 12, trackTopY);
+        sctx.lineTo(botX + side * 28, canvasH);
+        sctx.lineTo(botX, canvasH);
+        sctx.closePath();
+        sctx.fill();
+
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        sctx.lineWidth = 3;
+        sctx.beginPath();
+        sctx.moveTo(topX, trackTopY);
+        sctx.lineTo(botX, canvasH);
+        sctx.stroke();
+
+        sctx.strokeStyle = accentColor;
+        sctx.lineWidth = 2;
+        sctx.beginPath();
+        sctx.moveTo(topX + side * 6, trackTopY);
+        sctx.lineTo(botX + side * 14, canvasH);
+        sctx.stroke();
+      };
+      drawRail(railLeftTopX, railLeftBotX, -1);
+      drawRail(railRightTopX, railRightBotX, 1);
+
+      // 5. Red "PLAY AREA" mat at front (wide enough for 2 players in Duo mode!)
+      const deckW = canvasW * (isDuo ? 0.90 : 0.66);
+      const deckX = cx - deckW / 2;
+      const deckY = canvasH * 0.87;
+      sctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+      sctx.beginPath();
+      sctx.moveTo(deckX + 22, deckY);
+      sctx.lineTo(deckX + deckW - 22, deckY);
+      sctx.lineTo(deckX + deckW, canvasH);
+      sctx.lineTo(deckX, canvasH);
+      sctx.closePath();
+      sctx.fill();
+
+      sctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      sctx.lineWidth = 3;
+      sctx.beginPath();
+      sctx.moveTo(deckX + 22, deckY);
+      sctx.lineTo(deckX + deckW - 22, deckY);
+      sctx.stroke();
+
+      sctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+      sctx.font = '900 20px ui-monospace, SFMono-Regular, monospace';
+      sctx.textAlign = 'center';
+      sctx.fillText('PLAY AREA', cx, canvasH * 0.95);
+    }
 
     ctx.save();
-
-    // 1. Studio ceiling vignette
-    const topGrad = ctx.createLinearGradient(0, 0, 0, canvasH * 0.26);
-    topGrad.addColorStop(0, 'rgba(9, 14, 28, 0.72)');
-    topGrad.addColorStop(1, 'rgba(9, 14, 28, 0)');
-    ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, canvasW, canvasH * 0.26);
+    // Single fast blit of cached static studio backdrop
+    ctx.drawImage(this.studioCacheCanvas, 0, 0);
 
     // 2. Sweeping TV Studio Spotlights
     const beamSway = Math.sin(nowMs * 0.0014) * 0.12;
@@ -366,90 +470,6 @@ export class WallRenderer {
       ctx.lineTo(gateX + gateW + 10, ry);
       ctx.stroke();
     }
-
-    // 4. Subtle turquoise pool flanks outside the runway
-    const poolGrad = ctx.createLinearGradient(0, poolTopY - 30, 0, canvasH);
-    poolGrad.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
-    poolGrad.addColorStop(1, 'rgba(14, 116, 144, 0.42)');
-    ctx.fillStyle = poolGrad;
-    ctx.fillRect(0, poolTopY - 20, canvasW, canvasH - (poolTopY - 20));
-
-    // Yellow semi-transparent runway floor (matching the Brain Wall reference!)
-    const runwayGrad = ctx.createLinearGradient(0, trackTopY, 0, canvasH);
-    runwayGrad.addColorStop(0, 'rgba(250, 204, 21, 0.36)');
-    runwayGrad.addColorStop(1, 'rgba(234, 179, 8, 0.48)');
-    ctx.fillStyle = runwayGrad;
-    ctx.beginPath();
-    ctx.moveTo(railLeftTopX, trackTopY);
-    ctx.lineTo(railRightTopX, trackTopY);
-    ctx.lineTo(railRightBotX, canvasH);
-    ctx.lineTo(railLeftBotX, canvasH);
-    ctx.closePath();
-    ctx.fill();
-
-    // Dashed center line down the yellow runway
-    ctx.save();
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([16, 14]);
-    ctx.beginPath();
-    ctx.moveTo(cx, trackTopY);
-    ctx.lineTo(cx, canvasH * 0.87);
-    ctx.stroke();
-    ctx.restore();
-
-    // White/silver 3D side track curbs
-    const drawRail = (topX: number, botX: number, side: -1 | 1) => {
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
-      ctx.beginPath();
-      ctx.moveTo(topX, trackTopY);
-      ctx.lineTo(topX + side * 12, trackTopY);
-      ctx.lineTo(botX + side * 28, canvasH);
-      ctx.lineTo(botX, canvasH);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(topX, trackTopY);
-      ctx.lineTo(botX, canvasH);
-      ctx.stroke();
-
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(topX + side * 6, trackTopY);
-      ctx.lineTo(botX + side * 14, canvasH);
-      ctx.stroke();
-    };
-    drawRail(railLeftTopX, railLeftBotX, -1);
-    drawRail(railRightTopX, railRightBotX, 1);
-
-    // 5. Red "PLAY AREA" mat at front (wide enough for 2 players in Duo mode!)
-    const deckW = canvasW * (isDuo ? 0.90 : 0.66);
-    const deckX = cx - deckW / 2;
-    const deckY = canvasH * 0.87;
-    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
-    ctx.beginPath();
-    ctx.moveTo(deckX + 22, deckY);
-    ctx.lineTo(deckX + deckW - 22, deckY);
-    ctx.lineTo(deckX + deckW, canvasH);
-    ctx.lineTo(deckX, canvasH);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(deckX + 22, deckY);
-    ctx.lineTo(deckX + deckW - 22, deckY);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
-    ctx.font = '900 20px ui-monospace, SFMono-Regular, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('PLAY AREA', cx, canvasH * 0.95);
 
     ctx.restore();
   }
@@ -600,8 +620,9 @@ export class WallRenderer {
     canvasH: number,
     collisionMask: Uint8Array,
   ): void {
-    const imgData = this.collisionCtx.createImageData(MASK_W, MASK_H);
+    const imgData = this.collisionImageData;
     const data = imgData.data;
+    data.fill(0);
     for (let i = 0; i < collisionMask.length; i++) {
       if (collisionMask[i] === 1) {
         const p = i * 4;
@@ -695,8 +716,15 @@ export class WallRenderer {
       ctx.lineWidth = 4;
       ctx.stroke();
 
-      ctx.shadowColor = glowColor;
-      ctx.shadowBlur = orb.kind === 'bomb_trap' ? 24 : 18;
+      // Lightweight outer halo instead of GPU-heavy shadowBlur
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.arc(x, y, r * pulse * 1.32, 0, Math.PI * 2);
+      ctx.fillStyle = glowColor;
+      ctx.fill();
+      ctx.restore();
+
       ctx.beginPath();
       ctx.arc(x, y, r * pulse, 0, Math.PI * 2);
       ctx.fillStyle = coreColor;
@@ -705,7 +733,6 @@ export class WallRenderer {
       ctx.strokeStyle = orb.kind === 'bomb_trap' ? '#ef4444' : '#ffffff';
       ctx.stroke();
 
-      ctx.shadowBlur = 0;
       ctx.fillStyle = orb.kind === 'bomb_trap' ? '#ffffff' : '#0f172a';
       ctx.font = `900 ${Math.round(r * (orb.kind === 'bomb_trap' ? 0.95 : 0.75))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
