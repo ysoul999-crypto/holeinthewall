@@ -141,6 +141,7 @@ export class GameSession {
   private stageCfg: StageConfig;
 
   private deck: StageQuestion[] = [];
+  private usedCoopIds = new Set<string>();
   private questionIdx = 0;
   private totalCleared = 0;
 
@@ -245,11 +246,21 @@ export class GameSession {
     this.currentStage = Math.min(TOTAL_STAGES, stage);
     this.stageCfg = getStageConfig(this.currentStage);
     beatEngine.setStageConfig(this.stageCfg);
+    const isCoop = this.mode === 'duo-challenge' || this.mode === 'duo-score';
+    if (isCoop && this.usedCoopIds.size >= 24) {
+      this.usedCoopIds.clear();
+    }
     this.deck = generateStageDeck(this.currentStage, {
-      coopMode: this.mode === 'duo-challenge' || this.mode === 'duo-score',
+      coopMode: isCoop,
       versusMode: this.isVersus,
       count: QUESTIONS_PER_STAGE,
+      excludeIds: isCoop ? this.usedCoopIds : undefined,
     });
+    if (isCoop) {
+      for (const q of this.deck) {
+        this.usedCoopIds.add(q.id);
+      }
+    }
     this.questionIdx = 0;
   }
 

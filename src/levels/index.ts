@@ -62,13 +62,22 @@ export function getStageConfig(stage: number): StageConfig {
  */
 export function generateStageDeck(
   stage: number,
-  options: { coopMode?: boolean; versusMode?: boolean; count?: number } = {},
+  options: { coopMode?: boolean; versusMode?: boolean; count?: number; excludeIds?: Set<string> } = {},
 ): StageQuestion[] {
   const count = options.count ?? QUESTIONS_PER_STAGE;
   if (options.coopMode) {
-    const eligible = COOP_POSES.filter((p) => p.minStage <= Math.max(1, Math.ceil(stage / 2)));
-    const pool = eligible.length >= count ? eligible : COOP_POSES;
-    return buildShuffledDeck(pool, count).map(coopPoseToQuestion);
+    const exclude = options.excludeIds;
+    const fresh = exclude ? COOP_POSES.filter((p) => !exclude.has(p.id)) : COOP_POSES;
+    const picked = buildShuffledDeck(fresh, Math.min(count, fresh.length));
+    if (picked.length < count) {
+      const pickedIds = new Set(picked.map((p) => p.id));
+      const refill = buildShuffledDeck(
+        COOP_POSES.filter((p) => !pickedIds.has(p.id)),
+        count - picked.length,
+      );
+      picked.push(...refill);
+    }
+    return picked.map(coopPoseToQuestion);
   }
   const bank = STAGE_BANKS[Math.max(1, Math.min(TOTAL_STAGES, stage))] ?? STAGE_BANKS[1];
   return buildShuffledDeck(bank, count).map((p) =>
