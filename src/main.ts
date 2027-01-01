@@ -968,8 +968,14 @@ function renderResultsModal(res: GameSessionResult): void {
   const stageCfg = getStageConfig(res.stage);
 
   modal.innerHTML = `
+    ${
+      res.topSnapshots && res.topSnapshots.length > 0
+        ? `<div id="result-funny-stack"></div>`
+        : ''
+    }
+
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2 style="margin:0;font-size:24px;">🎉 結算成績單 — ${stageCfg.title}</h2>
+      <h2 style="margin:0;font-size:22px;">🎉 結算成績單 — ${stageCfg.title}</h2>
       <span id="new-record-slot"></span>
     </div>
 
@@ -1007,12 +1013,6 @@ function renderResultsModal(res: GameSessionResult): void {
         : ''
     }
 
-    ${
-      res.topSnapshots && res.topSnapshots.length > 0
-        ? `<div id="result-funny-stack"></div>`
-        : ''
-    }
-
     <div class="setting-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:10px;">
         <label for="lb-name-input"><strong>${isDuo ? '隊伍名稱' : '玩家暱稱'}：</strong></label>
@@ -1039,13 +1039,14 @@ function renderResultsModal(res: GameSessionResult): void {
   `;
 
   modal.classList.remove('hidden');
+  modal.scrollTop = 0;
 
   if (res.topSnapshots && res.topSnapshots.length > 0) {
     const stackHost = document.getElementById('result-funny-stack');
     const dockHost = document.getElementById('result-funny-dock');
     if (stackHost && dockHost) {
       activeResultShowcaseCleanup = mountFunnyShowcase(stackHost, dockHost, res.topSnapshots, {
-        compact: false,
+        compact: window.innerHeight <= 520,
         title: `🎬 本場最爆笑 Top ${res.topSnapshots.length} 姿勢精選`,
       });
     }
