@@ -161,8 +161,8 @@ export class GameSession {
     untilMs: number;
   } | null = null;
   private directHitNotice: {
-    p1: { text: string; untilMs: number } | null;
-    p2: { text: string; untilMs: number } | null;
+    p1: { damage: number; reason: string; startMs: number; untilMs: number } | null;
+    p2: { damage: number; reason: string; startMs: number; untilMs: number } | null;
   } = { p1: null, p2: null };
   private nextOrbShieldBonus = 0;
 
@@ -690,12 +690,22 @@ export class GameSession {
     this.renderer.updateAndDrawParticles(ctx);
     this.renderer.updateAndDrawKiBeams(ctx, canvasW, canvasH, nowMs);
 
-    // Show immediate Chinese HP-loss warning on the victim's side when hit by direct_damage
+    // Show flashy Arcade HP-loss popup on the victim's half when sabotaged
     if (this.isVersus) {
       for (const side of ['p1', 'p2'] as const) {
         const notice = this.directHitNotice[side];
         if (notice && nowMs < notice.untilMs) {
-          this.renderer.renderVictimSabotageWarning(ctx, canvasW, canvasH, side, [notice.text], nowMs);
+          this.renderer.renderArcadeDamagePopup(
+            ctx,
+            canvasW,
+            canvasH,
+            side,
+            notice.damage,
+            notice.reason,
+            notice.startMs,
+            notice.untilMs,
+            nowMs,
+          );
         }
       }
     }
@@ -850,6 +860,8 @@ export class GameSession {
       };
     } else if (orb.kind === 'bomb_trap') {
       const hitByP1 = orb.nx < 0.5;
+      const victimSide: 'p1' | 'p2' = hitByP1 ? 'p1' : 'p2';
+      const attackerLabel = hitByP1 ? 'P2' : 'P1';
       const victim = this.isVersus && this.p2 ? (hitByP1 ? this.p1 : this.p2) : this.p1;
       const victimLabel = this.isVersus && this.p2 ? (hitByP1 ? 'P1' : 'P2') : '玩家';
       victim.hp = Math.max(0, victim.hp - 15);
@@ -859,6 +871,14 @@ export class GameSession {
       this.renderer.spawnParticles(px, py, 28, ['#ef4444', '#f97316', '#fde047', '#1e293b'], 9, 'star');
       beatEngine.playJudgmentSfx('MISS', 0);
       this.orbBanner = { text: `💥 ${victimLabel} 誤觸炸彈！-15 HP`, untilMs: nowMs + 1600 };
+      if (this.isVersus) {
+        this.directHitNotice[victimSide] = {
+          damage: 15,
+          reason: `💣 中了 ${attackerLabel} 的炸彈陷阱！`,
+          startMs: nowMs,
+          untilMs: nowMs + 2400,
+        };
+      }
       if (victim.hp <= 0) {
         this.finishSession();
       }
@@ -912,7 +932,9 @@ export class GameSession {
       this.screenShakeUntilMs = nowMs + 380;
       beatEngine.playJudgmentSfx('MISS', 0);
       this.directHitNotice[target] = {
-        text: `💥 被 ${attackerLabel} 氣功擊中！-${dmg} HP`,
+        damage: dmg,
+        reason: `⚡ 被 ${attackerLabel} 氣功直擊陷害！`,
+        startMs: nowMs,
         untilMs: nowMs + 2400,
       };
       if (victim.hp <= 0) {

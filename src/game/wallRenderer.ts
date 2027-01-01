@@ -894,6 +894,102 @@ export class WallRenderer {
     ctx.restore();
   }
 
+  /**
+   * Flashy Arcade-style damage popup on the victim's half of the screen showing exact HP lost from sabotage.
+   */
+  public renderArcadeDamagePopup(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    targetSide: 'p1' | 'p2',
+    damage: number,
+    reason: string,
+    startMs: number,
+    untilMs: number,
+    nowMs: number,
+  ): void {
+    const cx = targetSide === 'p1' ? canvasW * 0.25 : canvasW * 0.75;
+    const cy = canvasH * 0.41;
+    const elapsed = Math.max(0, nowMs - startMs);
+    const remaining = Math.max(0, untilMs - nowMs);
+    const alpha = remaining < 350 ? remaining / 350 : 1;
+
+    // Arcade spring overshoot pop + impact jitter
+    const popScale =
+      elapsed < 160
+        ? 1.7 - (elapsed / 160) * 0.7
+        : 1.0 + Math.sin(nowMs * 0.024) * 0.035;
+    const jitterX = elapsed < 260 ? Math.sin(nowMs * 0.14) * 5 : 0;
+    const jitterY = elapsed < 260 ? Math.cos(nowMs * 0.17) * 4 : 0;
+    const floatY = -Math.min(22, elapsed * 0.01);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx + jitterX, cy + jitterY + floatY);
+    ctx.scale(popScale, popScale);
+
+    // 1. Rotating arcade comic starburst behind the HP loss number
+    const spikes = 10;
+    const outerR = Math.min(canvasW * 0.18, 150);
+    const innerR = outerR * 0.56;
+    const rot = nowMs * 0.0022;
+    ctx.save();
+    ctx.rotate(rot);
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i * Math.PI) / spikes;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    const burstGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, outerR);
+    burstGrad.addColorStop(0, 'rgba(253, 224, 71, 0.88)');
+    burstGrad.addColorStop(0.55, 'rgba(239, 68, 68, 0.78)');
+    burstGrad.addColorStop(1, 'rgba(153, 27, 27, 0)');
+    ctx.fillStyle = burstGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Tilted neon arcade banner showing who sabotaged them
+    ctx.save();
+    ctx.rotate(-0.045);
+    const bannerW = Math.min(canvasW * 0.42, 310);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-bannerW / 2, -68, bannerW, 32, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 15px system-ui, "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(reason, 0, -52);
+    ctx.restore();
+
+    // 3. Giant Arcade "-XX HP" number
+    const dmgText = `-${damage} HP`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 58px "Russo One", "Chakra Petch", monospace';
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#090e1a';
+    ctx.strokeText(dmgText, 0, 8);
+
+    const numGrad = ctx.createLinearGradient(0, -24, 0, 34);
+    numGrad.addColorStop(0, '#ffffff');
+    numGrad.addColorStop(0.35, '#fde047');
+    numGrad.addColorStop(0.7, '#f97316');
+    numGrad.addColorStop(1, '#ef4444');
+    ctx.fillStyle = numGrad;
+    ctx.fillText(dmgText, 0, 8);
+
+    ctx.restore();
+  }
+
   public spawnShockwave(x: number, y: number, maxRadius: number, color: string): void {
     this.shockwaves.push({
       x,
