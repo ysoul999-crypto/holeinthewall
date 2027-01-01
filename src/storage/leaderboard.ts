@@ -1,4 +1,4 @@
-import { FullGameMode, GameSessionResult, RankGrade } from '../types/game';
+import { FullGameMode, GameSessionResult, PlayerRoundStats, RankGrade } from '../types/game';
 
 const LB_KEY = 'hitw_party_leaderboard_v1';
 
@@ -32,6 +32,17 @@ export interface VersusRecord {
   date: string;
 }
 
+export interface PlayerVersusProfile {
+  name: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  matches: number;
+  totalScore: number;
+  totalSabotageHits: number;
+  updatedAt: number;
+}
+
 export interface LatestRecordBanner {
   modeLabel: string;
   name: string;
@@ -45,6 +56,7 @@ export interface LeaderboardData {
   duoChallenge: ChallengeRecord[];
   duoVersus: VersusRecord[];
   duoScore: ScoreRecord[];
+  versusPlayers?: PlayerVersusProfile[];
   latestRecord?: LatestRecordBanner;
 }
 
@@ -55,6 +67,7 @@ function emptyLeaderboard(): LeaderboardData {
     duoChallenge: [],
     duoVersus: [],
     duoScore: [],
+    versusPlayers: [],
   };
 }
 
@@ -231,6 +244,112 @@ export function recordSessionToLeaderboard(
   }
   saveLeaderboard(lb);
   return isTop10;
+}
+
+export function getVersusWinRate(p: PlayerVersusProfile): number {
+  return p.matches > 0 ? Math.round((p.wins / p.matches) * 100) : 0;
+}
+
+export function getVersusPlayers(): PlayerVersusProfile[] {
+  const lb = loadLeaderboard();
+  const list = [...(lb.versusPlayers ?? [])];
+  list.sort(
+    (a, b) =>
+      getVersusWinRate(b) - getVersusWinRate(a) ||
+      b.wins - a.wins ||
+      b.matches - a.matches ||
+      b.updatedAt - a.updatedAt,
+  );
+  return list;
+}
+
+export function recordVersusMatch(
+  p1RawName: string,
+  p2RawName: string,
+  winner: 'P1' | 'P2' | 'DRAW',
+  p1Stats: PlayerRoundStats,
+  p2Stats: PlayerRoundStats,
+): { p1: PlayerVersusProfile; p2: PlayerVersusProfile } {
+  const p1Name = p1RawName.trim() || '玩家1';
+  const p2Name = p2RawName.trim() || '玩家2';
+  const lb = loadLeaderboard();
+  const profiles = [...(lb.versusPlayers ?? [])];
+  const now = Date.now();
+
+  const upsert = (
+    name: string,
+    outcome: 'win' | 'loss' | 'draw',
+    stats: PlayerRoundStats,
+  ): PlayerVersusProfile => {
+    let existing = profiles.find((p) => p.name === name);
+    if (!existing) {
+      existing = {
+        name,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        matches: 0,
+        totalScore: 0,
+        totalSabotageHits: 0,
+        updatedAt: now,
+      };
+      profiles.push(existing);
+    }
+    existing.matches += 1;
+    if (outcome === 'win') existing.wins += 1;
+    else if (outcome === 'loss') existing.losses += 1;
+    else existing.draws += 1;
+    existing.totalScore += stats.score;
+    existing.totalSabotageHits += stats.sabotageHits;
+    existing.updatedAt = now;
+    return { ...existing };
+  };
+
+  const p1Outcome = winner === 'P1' ? 'win' : winner === 'P2' ? 'loss' : 'draw';
+  const p2Outcome = winner === 'P2' ? 'win' : winner === 'P1' ? 'loss' : 'draw';
+  const p1Profile = upsert(p1Name, p1Outcome, p1Stats);
+  const p2Profile =
+    p2Name === p1Name ? { ...p1Profile } : upsert(p2Name, p2Outcome, p2Stats);
+
+  lb.versusPlayers = profiles;
+
+  // Also record match summary in duoVersus history & latestRecord banner
+  const date = new Date().toLocaleDateString('zh-TW');
+  const winLabel =
+    winner === 'P1'
+      ? `${p1Name} 勝 ${p2Name}`
+      : winner === 'P2'
+        ? `${p2Name} 勝 ${p1Name}`
+        : `${p1Name} vs ${p2Name} 平手`;
+  const winStats = winner === 'P2' ? p2Stats : p1Stats;
+  const entry: VersusRecord = {
+    id: makeId(),
+    name: winLabel,
+    wins: winner === 'DRAW' ? 0 : 1,
+    sabotageHits: winStats.sabotageHits,
+    orbSabotageHits: winStats.orbSabotageHits,
+    remainingHp: winStats.hp,
+    date,
+  };
+  lb.duoVersus.push(entry);
+  lb.duoVersus.sort(
+    (a, b) =>
+      b.wins - a.wins ||
+      b.remainingHp - a.remainingHp ||
+      b.sabotageHits - a.sabotageHits,
+  );
+  lb.duoVersus = lb.duoVersus.slice(0, 30);
+  lb.latestRecord = {
+    modeLabel: '雙人・對戰賽',
+    name: winner === 'P1' ? p1Name : winner === 'P2' ? p2Name : `${p1Name} & ${p2Name}`,
+    summary:
+      winner === 'DRAW'
+        ? `雙方平手｜${p1Name} vs ${p2Name}`
+        : `勝率 ${getVersusWinRate(winner === 'P1' ? p1Profile : p2Profile)}%｜剩餘 ${winStats.hp} HP`,
+    date,
+  };
+  saveLeaderboard(lb);
+  return { p1: p1Profile, p2: p2Profile };
 }
 
 /**

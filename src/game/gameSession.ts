@@ -53,6 +53,8 @@ export interface HudSnapshot {
   hideNextPreview: boolean;
   p1: PlayerRoundStats;
   p2: PlayerRoundStats | null;
+  p1Name?: string;
+  p2Name?: string;
   activeSabotages: ActiveSabotage[];
   lastJudgmentP1: {
     grade: JudgmentGrade;
@@ -183,6 +185,8 @@ export class GameSession {
   private lastJudgmentP2: HudSnapshot['lastJudgmentP2'] = null;
   private duoWarning: string | null = null;
 
+  private p1Name = '玩家1';
+  private p2Name = '玩家2';
   private renderer = new WallRenderer();
   private onHudUpdate: (snap: HudSnapshot) => void;
   private onFinish: (res: GameSessionResult) => void;
@@ -193,6 +197,7 @@ export class GameSession {
     settings: GameSettings,
     onHudUpdate: (snap: HudSnapshot) => void,
     onFinish: (res: GameSessionResult) => void,
+    playerNames?: { p1Name?: string; p2Name?: string },
   ) {
     this.mode = mode;
     this.isDuo = mode.startsWith('duo-');
@@ -204,6 +209,8 @@ export class GameSession {
     this.stageCfg = getStageConfig(startStage);
     this.onHudUpdate = onHudUpdate;
     this.onFinish = onFinish;
+    if (playerNames?.p1Name) this.p1Name = playerNames.p1Name.trim() || '玩家1';
+    if (playerNames?.p2Name) this.p2Name = playerNames.p2Name.trim() || '玩家2';
 
     if (this.isVersus) {
       this.p1 = createInitialStats(200);
@@ -1306,6 +1313,8 @@ export class GameSession {
       rank,
       unlockedNextStage,
       winner,
+      p1Name: this.isVersus ? this.p1Name : undefined,
+      p2Name: this.isVersus ? this.p2Name : undefined,
       p1Stats: this.p1,
       p2Stats: this.p2 ?? undefined,
       topSnapshots: getTopFunnySnapshots(this.allSnapshots, 5),
@@ -1326,6 +1335,8 @@ export class GameSession {
       hideNextPreview: false,
       p1: { ...this.p1 },
       p2: this.p2 ? { ...this.p2 } : null,
+      p1Name: this.isVersus ? this.p1Name : undefined,
+      p2Name: this.isVersus ? this.p2Name : undefined,
       activeSabotages: [...this.activeSabotages],
       lastJudgmentP1: this.lastJudgmentP1,
       lastJudgmentP2: this.lastJudgmentP2,

@@ -16,6 +16,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   smallRoomMode: false,
   lastSoloName: '玩家1',
   lastDuoName: 'P1 & P2',
+  lastVersusP1Name: '玩家1',
+  lastVersusP2Name: '玩家2',
 };
 
 export function loadSettings(): GameSettings {

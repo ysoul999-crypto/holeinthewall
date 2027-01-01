@@ -60,6 +60,8 @@ export interface GameSettings {
   smallRoomMode: boolean;
   lastSoloName: string;
   lastDuoName: string;
+  lastVersusP1Name: string;
+  lastVersusP2Name: string;
 }
 
 export interface StageConfig {
@@ -108,6 +110,8 @@ export interface GameSessionResult {
   unlockedNextStage: number | null;
   // Duo versus specifics
   winner?: 'P1' | 'P2' | 'DRAW';
+  p1Name?: string;
+  p2Name?: string;
   p1Stats?: PlayerRoundStats;
   p2Stats?: PlayerRoundStats;
   /** Top 5 funniest/weirdest pose snapshots captured during gameplay */

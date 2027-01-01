@@ -16,9 +16,12 @@ import {
   clearLeaderboard,
   exportLeaderboardJson,
   getTotalDominanceBoard,
+  getVersusPlayers,
+  getVersusWinRate,
   importLeaderboardJson,
   loadLeaderboard,
   recordSessionToLeaderboard,
+  recordVersusMatch,
 } from './storage/leaderboard';
 
 const app = document.getElementById('app')!;
@@ -111,6 +114,8 @@ function buildShell(): void {
           </div>
 
           <div id="submode-grid" class="submode-grid"></div>
+
+          <div id="versus-players-wrap" class="hidden" style="margin-top:8px;"></div>
 
           <div id="stage-selector-wrap">
             <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">
@@ -395,6 +400,68 @@ function renderHomeSelectors(): void {
     });
   });
 
+  // Duo Versus player name inputs & saved player win-rate picker
+  const versusPlayersWrap = document.getElementById('versus-players-wrap')!;
+  const isVersusSetup = playerMode === 'duo' && subMode === 'versus';
+  versusPlayersWrap.classList.toggle('hidden', !isVersusSetup);
+  if (isVersusSetup) {
+    const savedPlayers = getVersusPlayers();
+    const renderChips = (targetSide: 'p1' | 'p2') =>
+      savedPlayers.length > 0
+        ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
+            ${savedPlayers
+              .slice(0, 6)
+              .map(
+                (p) =>
+                  `<button type="button" class="lb-tab" data-pick-side="${targetSide}" data-pick-name="${p.name.replace(/"/g, '&quot;')}" style="font-size:11px;padding:3px 8px;">${p.name} (${getVersusWinRate(p)}%・${p.wins}勝${p.losses}敗)</button>`,
+              )
+              .join('')}
+          </div>`
+        : '';
+
+    versusPlayersWrap.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="setting-card" style="padding:8px 12px;border-color:#38bdf8;">
+          <label for="versus-p1-name" style="font-size:12px;font-weight:900;color:#38bdf8;">P1 左側玩家姓名</label>
+          <input id="versus-p1-name" type="text" maxlength="16" value="${settings.lastVersusP1Name}" placeholder="輸入或點選下方玩家" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:#0f172a;color:#fff;font-size:14px;" />
+          ${renderChips('p1')}
+        </div>
+        <div class="setting-card" style="padding:8px 12px;border-color:#f472b6;">
+          <label for="versus-p2-name" style="font-size:12px;font-weight:900;color:#f472b6;">P2 右側玩家姓名</label>
+          <input id="versus-p2-name" type="text" maxlength="16" value="${settings.lastVersusP2Name}" placeholder="輸入或點選下方玩家" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:#0f172a;color:#fff;font-size:14px;" />
+          ${renderChips('p2')}
+        </div>
+      </div>
+    `;
+
+    const p1Input = document.getElementById('versus-p1-name') as HTMLInputElement;
+    const p2Input = document.getElementById('versus-p2-name') as HTMLInputElement;
+    p1Input.addEventListener('input', () => {
+      settings.lastVersusP1Name = p1Input.value.trim() || '玩家1';
+      saveSettings(settings);
+    });
+    p2Input.addEventListener('input', () => {
+      settings.lastVersusP2Name = p2Input.value.trim() || '玩家2';
+      saveSettings(settings);
+    });
+    versusPlayersWrap.querySelectorAll<HTMLButtonElement>('[data-pick-side]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const side = btn.dataset.pickSide;
+        const name = btn.dataset.pickName ?? '';
+        if (side === 'p1') {
+          p1Input.value = name;
+          settings.lastVersusP1Name = name;
+        } else {
+          p2Input.value = name;
+          settings.lastVersusP2Name = name;
+        }
+        saveSettings(settings);
+      });
+    });
+  } else {
+    versusPlayersWrap.innerHTML = '';
+  }
+
   // Stage selector visibility (for Score Attack & Versus)
   const stageWrap = document.getElementById('stage-selector-wrap')!;
   const showStages = subMode !== 'challenge';
@@ -537,6 +604,10 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
       stopActiveGame();
       lastResult = result;
       renderResultsModal(result);
+    },
+    {
+      p1Name: settings.lastVersusP1Name,
+      p2Name: settings.lastVersusP2Name,
     },
   );
 
@@ -782,7 +853,7 @@ function renderHud(snap: HudSnapshot): void {
       const p1HpPct = Math.max(0, Math.min(100, (snap.p1.hp / Math.max(1, snap.p1.maxHp)) * 100));
       const readyTag = snap.p1.sabotageEnergy >= 70 ? '<span class="arcade-ready-pill">⚡ MAX 即將發射!</span>' : '';
       leftEl.innerHTML = `
-        <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} / ${snap.p1.maxHp} HP${readyTag}</div>
+        <div style="font-size:12px;font-weight:800;color:#38bdf8;">${snap.p1Name || 'P1'} (左側)・${snap.p1.hp} / ${snap.p1.maxHp} HP${readyTag}</div>
         <div class="hp-bar-wrap"><div class="hp-bar-fill ${p1HpPct <= 30 ? 'low' : ''}" style="width:${p1HpPct}%"></div></div>
         <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p1.sabotageEnergy}%"></div></div>
         <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
@@ -796,7 +867,7 @@ function renderHud(snap: HudSnapshot): void {
       const p2HpPct = Math.max(0, Math.min(100, (snap.p2.hp / Math.max(1, snap.p2.maxHp)) * 100));
       const readyTag = snap.p2.sabotageEnergy >= 70 ? '<span class="arcade-ready-pill">⚡ MAX 即將發射!</span>' : '';
       rightEl.innerHTML = `
-        <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} / ${snap.p2.maxHp} HP${readyTag}</div>
+        <div style="font-size:12px;font-weight:800;color:#f472b6;">${snap.p2Name || 'P2'} (右側)・${snap.p2.hp} / ${snap.p2.maxHp} HP${readyTag}</div>
         <div class="hp-bar-wrap"><div class="hp-bar-fill ${p2HpPct <= 30 ? 'low' : ''}" style="width:${p2HpPct}%"></div></div>
         <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p2.sabotageEnergy}%"></div></div>
         <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
@@ -964,8 +1035,51 @@ function renderResultsModal(res: GameSessionResult): void {
   }
   const modal = document.getElementById('results-modal')!;
   const isDuo = res.mode.startsWith('duo-');
+  const isVersus = res.mode === 'duo-versus' && !!res.p1Stats && !!res.p2Stats;
   const defaultName = isDuo ? settings.lastDuoName : settings.lastSoloName;
   const stageCfg = getStageConfig(res.stage);
+
+  let versusSummaryHtml = '';
+  if (isVersus && res.p1Stats && res.p2Stats) {
+    const p1Name = res.p1Name || settings.lastVersusP1Name || '玩家1';
+    const p2Name = res.p2Name || settings.lastVersusP2Name || '玩家2';
+    const { p1: p1Prof, p2: p2Prof } = recordVersusMatch(
+      p1Name,
+      p2Name,
+      res.winner ?? 'DRAW',
+      res.p1Stats,
+      res.p2Stats,
+    );
+    const p1WinRate = getVersusWinRate(p1Prof);
+    const p2WinRate = getVersusWinRate(p2Prof);
+    const badgeFor = (side: 'P1' | 'P2') =>
+      res.winner === 'DRAW'
+        ? '<span class="pill-badge" style="background:rgba(251,191,36,0.2);color:#fde047;">🤝 平手</span>'
+        : res.winner === side
+          ? '<span class="pill-badge" style="background:rgba(34,197,94,0.22);color:#4ade80;">🏆 勝出 WIN</span>'
+          : '<span class="pill-badge" style="background:rgba(239,68,68,0.18);color:#fca5a5;">💥 敗北 LOSE</span>';
+
+    versusSummaryHtml = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="setting-card" style="border-color:${res.winner === 'P1' ? '#fde047' : '#38bdf8'};gap:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#38bdf8;font-size:16px;">${p1Name} (P1)</strong>
+            ${badgeFor('P1')}
+          </div>
+          <div class="hud-mono" style="font-size:20px;color:#fde047;">勝率 ${p1WinRate}% <span style="font-size:12px;color:#cbd5e1;">(${p1Prof.wins}勝 ${p1Prof.losses}敗 ${p1Prof.draws}和 / 共${p1Prof.matches}場)</span></div>
+          <div style="font-size:12px;color:#e2e8f0;">本場剩餘 <strong>${res.p1Stats.hp} HP</strong>・得分 <strong>${res.p1Stats.score.toLocaleString()}</strong>・干擾 <strong>${res.p1Stats.sabotageHits}</strong> 次</div>
+        </div>
+        <div class="setting-card" style="border-color:${res.winner === 'P2' ? '#fde047' : '#f472b6'};gap:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#f472b6;font-size:16px;">${p2Name} (P2)</strong>
+            ${badgeFor('P2')}
+          </div>
+          <div class="hud-mono" style="font-size:20px;color:#fde047;">勝率 ${p2WinRate}% <span style="font-size:12px;color:#cbd5e1;">(${p2Prof.wins}勝 ${p2Prof.losses}敗 ${p2Prof.draws}和 / 共${p2Prof.matches}場)</span></div>
+          <div style="font-size:12px;color:#e2e8f0;">本場剩餘 <strong>${res.p2Stats.hp} HP</strong>・得分 <strong>${res.p2Stats.score.toLocaleString()}</strong>・干擾 <strong>${res.p2Stats.sabotageHits}</strong> 次</div>
+        </div>
+      </div>
+    `;
+  }
 
   modal.innerHTML = `
     ${
@@ -979,32 +1093,27 @@ function renderResultsModal(res: GameSessionResult): void {
       <span id="new-record-slot"></span>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
-      <div class="setting-card" style="padding:8px 10px;gap:2px;">
-        <span style="color:var(--text-muted);font-size:11px;">總評級 RANK</span>
-        <strong class="hud-mono" style="font-size:26px;color:var(--gold);">${res.rank}</strong>
-      </div>
-      <div class="setting-card" style="padding:8px 10px;gap:2px;">
-        <span style="color:var(--text-muted);font-size:11px;">總分 SCORE</span>
-        <strong class="hud-mono" style="font-size:22px;">${res.score.toLocaleString()}</strong>
-      </div>
-      <div class="setting-card" style="padding:8px 10px;gap:2px;">
-        <span style="color:var(--text-muted);font-size:11px;">平均吻合度 FIT</span>
-        <strong class="hud-mono" style="font-size:22px;color:var(--green);">${res.avgFitRate.toFixed(1)}%</strong>
-      </div>
-      <div class="setting-card" style="padding:8px 10px;gap:2px;">
-        <span style="color:var(--text-muted);font-size:11px;">最高連擊 / 進度</span>
-        <strong class="hud-mono" style="font-size:16px;">${res.maxCombo} Combo・S${res.highestStageReached} (${res.questionsCleared}題)</strong>
-      </div>
-    </div>
-
     ${
-      res.winner
-        ? `<div class="setting-card" style="border-color:var(--gold);">
-            <strong>⚔️ 對戰結果：${res.winner === 'DRAW' ? '雙方平手！' : `${res.winner} 獲勝！`}</strong>
-            <span>P1 剩餘 ${res.p1Stats?.hp ?? 0} HP (干擾命中 ${res.p1Stats?.sabotageHits ?? 0} / 觸碰球 ${res.p1Stats?.orbSabotageHits ?? 0}) ｜ P2 剩餘 ${res.p2Stats?.hp ?? 0} HP (干擾命中 ${res.p2Stats?.sabotageHits ?? 0} / 觸碰球 ${res.p2Stats?.orbSabotageHits ?? 0})</span>
+      isVersus
+        ? versusSummaryHtml
+        : `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            <div class="setting-card" style="padding:8px 10px;gap:2px;">
+              <span style="color:var(--text-muted);font-size:11px;">總評級 RANK</span>
+              <strong class="hud-mono" style="font-size:26px;color:var(--gold);">${res.rank}</strong>
+            </div>
+            <div class="setting-card" style="padding:8px 10px;gap:2px;">
+              <span style="color:var(--text-muted);font-size:11px;">總分 SCORE</span>
+              <strong class="hud-mono" style="font-size:22px;">${res.score.toLocaleString()}</strong>
+            </div>
+            <div class="setting-card" style="padding:8px 10px;gap:2px;">
+              <span style="color:var(--text-muted);font-size:11px;">平均吻合度 FIT</span>
+              <strong class="hud-mono" style="font-size:22px;color:var(--green);">${res.avgFitRate.toFixed(1)}%</strong>
+            </div>
+            <div class="setting-card" style="padding:8px 10px;gap:2px;">
+              <span style="color:var(--text-muted);font-size:11px;">最高連擊 / 進度</span>
+              <strong class="hud-mono" style="font-size:16px;">${res.maxCombo} Combo・S${res.highestStageReached} (${res.questionsCleared}題)</strong>
+            </div>
           </div>`
-        : ''
     }
 
     ${
@@ -1013,13 +1122,17 @@ function renderResultsModal(res: GameSessionResult): void {
         : ''
     }
 
-    <div class="setting-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <label for="lb-name-input"><strong>${isDuo ? '隊伍名稱' : '玩家暱稱'}：</strong></label>
-        <input id="lb-name-input" type="text" maxlength="20" value="${defaultName}" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border-subtle);background:#0f172a;color:#fff;font-size:14px;" />
-      </div>
-      <button id="btn-save-score" class="btn-primary" style="padding:9px 18px;font-size:14px;">💾 儲存至排行榜</button>
-    </div>
+    ${
+      isVersus
+        ? `<div class="pill-badge" style="align-self:flex-start;background:rgba(34,197,94,0.18);color:#4ade80;">✅ 雙方個人勝率與對戰紀錄已自動更新</div>`
+        : `<div class="setting-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <label for="lb-name-input"><strong>${isDuo ? '隊伍名稱' : '玩家暱稱'}：</strong></label>
+              <input id="lb-name-input" type="text" maxlength="20" value="${defaultName}" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border-subtle);background:#0f172a;color:#fff;font-size:14px;" />
+            </div>
+            <button id="btn-save-score" class="btn-primary" style="padding:9px 18px;font-size:14px;">💾 儲存至排行榜</button>
+          </div>`
+    }
 
     <div style="display:flex;gap:10px;justify-content:flex-end;">
       <button id="btn-res-home" class="btn-secondary">🏠 回首頁</button>
@@ -1052,22 +1165,25 @@ function renderResultsModal(res: GameSessionResult): void {
     }
   }
 
-  document.getElementById('btn-save-score')!.addEventListener('click', (e) => {
-    const btn = e.currentTarget as HTMLButtonElement;
-    const input = document.getElementById('lb-name-input') as HTMLInputElement;
-    const name = input.value.trim() || defaultName;
-    if (isDuo) settings.lastDuoName = name;
-    else settings.lastSoloName = name;
-    saveSettings(settings);
+  const saveScoreBtn = document.getElementById('btn-save-score');
+  if (saveScoreBtn) {
+    saveScoreBtn.addEventListener('click', (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      const input = document.getElementById('lb-name-input') as HTMLInputElement;
+      const name = input.value.trim() || defaultName;
+      if (isDuo) settings.lastDuoName = name;
+      else settings.lastSoloName = name;
+      saveSettings(settings);
 
-    const isNewRecord = recordSessionToLeaderboard(name, res);
-    btn.disabled = true;
-    btn.textContent = '✅ 已儲存';
-    if (isNewRecord) {
-      document.getElementById('new-record-slot')!.innerHTML =
-        '<span class="new-record-badge">NEW RECORD! 前10名</span>';
-    }
-  });
+      const isNewRecord = recordSessionToLeaderboard(name, res);
+      btn.disabled = true;
+      btn.textContent = '✅ 已儲存';
+      if (isNewRecord) {
+        document.getElementById('new-record-slot')!.innerHTML =
+          '<span class="new-record-badge">NEW RECORD! 前10名</span>';
+      }
+    });
+  }
 
   const closeResultsModal = () => {
     if (activeResultShowcaseCleanup) {
@@ -1132,7 +1248,22 @@ function renderLeaderboardModal(): void {
       </table>
     `;
   } else if (lbTab === 'duo-versus') {
+    const players = getVersusPlayers();
     bodyHtml = `
+      <div style="font-size:13px;font-weight:900;color:#fde047;margin-bottom:4px;">⚔️ 玩家個人勝率排行榜</div>
+      <table class="lb-table" style="margin-bottom:14px;">
+        <thead><tr><th>名次</th><th>玩家姓名</th><th>勝率</th><th>勝 / 敗 / 和</th><th>總場數</th><th>累積干擾</th></tr></thead>
+        <tbody>
+          ${
+            players.slice(0, 10).map((p, i) => `
+              <tr class="medal-${i + 1}">
+                <td>#${i + 1}</td><td><strong>${p.name}</strong></td><td class="hud-mono" style="color:var(--gold);">${getVersusWinRate(p)}%</td><td>${p.wins}勝 ${p.losses}敗 ${p.draws}和</td><td>${p.matches} 場</td><td>${p.totalSabotageHits}</td>
+              </tr>
+            `).join('') || '<tr><td colspan="6" style="color:var(--text-muted);">尚無玩家對戰勝率紀錄</td></tr>'
+          }
+        </tbody>
+      </table>
+      <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:4px;">📜 最近對戰場次紀錄</div>
       <table class="lb-table">
         <thead><tr><th>名次</th><th>對戰紀錄</th><th>勝場</th><th>剩餘HP</th><th>干擾命中數</th><th>觸碰干擾命中數</th><th>日期</th></tr></thead>
         <tbody>
