@@ -247,7 +247,7 @@ export class GameSession {
     this.stageCfg = getStageConfig(this.currentStage);
     beatEngine.setStageConfig(this.stageCfg);
     const isCoop = this.mode === 'duo-challenge' || this.mode === 'duo-score';
-    if (isCoop && this.usedCoopIds.size >= 24) {
+    if (isCoop && this.usedCoopIds.size >= 30) {
       this.usedCoopIds.clear();
     }
     this.deck = generateStageDeck(this.currentStage, {
