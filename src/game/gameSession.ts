@@ -80,10 +80,10 @@ export interface HudSnapshot {
   stageTopSnapshots: PoseSnapshot[];
 }
 
-function createInitialStats(): PlayerRoundStats {
+function createInitialStats(maxHp = 100): PlayerRoundStats {
   return {
-    hp: 100,
-    maxHp: 100,
+    hp: maxHp,
+    maxHp,
     score: 0,
     combo: 0,
     maxCombo: 0,
@@ -206,7 +206,8 @@ export class GameSession {
     this.onFinish = onFinish;
 
     if (this.isVersus) {
-      this.p2 = createInitialStats();
+      this.p1 = createInitialStats(200);
+      this.p2 = createInitialStats(200);
     }
 
     this.loadDeckForStage(this.currentStage);

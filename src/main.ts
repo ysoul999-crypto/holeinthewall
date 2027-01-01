@@ -774,28 +774,30 @@ function renderHud(snap: HudSnapshot): void {
     }
   } else if (snap.mode === 'duo-versus' && snap.p2) {
     const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
-    const leftKey = `dv_${snap.p1.hp}_${snap.p1.sabotageEnergy}_${snap.p1.score}`;
+    const leftKey = `dv_${snap.p1.hp}_${snap.p1.maxHp}_${snap.p1.sabotageEnergy}_${snap.p1.score}`;
     if (leftKey !== lastLeftHudKey) {
       lastLeftHudKey = leftKey;
       leftEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       leftEl.classList.add(kiClass(snap.p1.sabotageEnergy));
+      const p1HpPct = Math.max(0, Math.min(100, (snap.p1.hp / Math.max(1, snap.p1.maxHp)) * 100));
       const readyTag = snap.p1.sabotageEnergy >= 70 ? '<span class="arcade-ready-pill">⚡ MAX 即將發射!</span>' : '';
       leftEl.innerHTML = `
-        <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP${readyTag}</div>
-        <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
+        <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} / ${snap.p1.maxHp} HP${readyTag}</div>
+        <div class="hp-bar-wrap"><div class="hp-bar-fill ${p1HpPct <= 30 ? 'low' : ''}" style="width:${p1HpPct}%"></div></div>
         <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p1.sabotageEnergy}%"></div></div>
         <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
       `;
     }
-    const rightKey = `dv2_${snap.p2.hp}_${snap.p2.sabotageEnergy}_${snap.p2.score}`;
+    const rightKey = `dv2_${snap.p2.hp}_${snap.p2.maxHp}_${snap.p2.sabotageEnergy}_${snap.p2.score}`;
     if (rightKey !== lastRightHudKey) {
       lastRightHudKey = rightKey;
       rightEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       rightEl.classList.add(kiClass(snap.p2.sabotageEnergy));
+      const p2HpPct = Math.max(0, Math.min(100, (snap.p2.hp / Math.max(1, snap.p2.maxHp)) * 100));
       const readyTag = snap.p2.sabotageEnergy >= 70 ? '<span class="arcade-ready-pill">⚡ MAX 即將發射!</span>' : '';
       rightEl.innerHTML = `
-        <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP${readyTag}</div>
-        <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
+        <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} / ${snap.p2.maxHp} HP${readyTag}</div>
+        <div class="hp-bar-wrap"><div class="hp-bar-fill ${p2HpPct <= 30 ? 'low' : ''}" style="width:${p2HpPct}%"></div></div>
         <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p2.sabotageEnergy}%"></div></div>
         <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
       `;
