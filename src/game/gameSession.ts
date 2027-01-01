@@ -908,7 +908,10 @@ export class GameSession {
     const type = types[Math.floor(Math.random() * types.length)];
     attacker.sabotageHits += 1;
     beatEngine.triggerSabotageSweep();
-    hostAnnouncer.trigger('sabotage', { priority: true });
+    const playedKiSfx = beatEngine.playKiAttackSfx();
+    if (!playedKiSfx) {
+      hostAnnouncer.trigger('sabotage', { priority: true });
+    }
 
     const attackerLabel: 'P1' | 'P2' = target === 'p2' ? 'P1' : 'P2';
     const targetLabel: 'P1' | 'P2' = target === 'p1' ? 'P1' : 'P2';

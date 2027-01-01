@@ -1,5 +1,7 @@
 import { JudgmentGrade, OrbKind, StageConfig } from '../types/game';
 import marioKartSfxUrl from '../../sound/mariokarts.mp3';
+import kiAttack1Url from '../../sound/ki_attack_1.wav';
+import kiAttack2Url from '../../sound/ki_attack_2.wav';
 
 // Auto-discover all stageX.mp3 / stageX_a.mp3 / stageX_b.mp3 inside sound/bgm/
 const BGM_MODULES = import.meta.glob('../../sound/bgm/*.mp3', {
@@ -45,6 +47,8 @@ export class BeatEngine {
   private marioKartBuffer: AudioBuffer | null = null;
   private marioKartLoading: Promise<void> | null = null;
   private marioKartAudio: HTMLAudioElement | null = null;
+  private kiAttackBuffers: AudioBuffer[] = [];
+  private kiAttackLoading: Promise<void> | null = null;
 
   // Stage 1-16 real MP3 BGM cache & random track selector
   private bgmBuffersByUrl = new Map<string, AudioBuffer>();
@@ -134,6 +138,7 @@ export class BeatEngine {
       await this.ctx.resume();
     }
     await this.preloadMarioKartSfx();
+    void this.preloadKiAttackSfx();
     return this.ctx;
   }
 
@@ -154,6 +159,71 @@ export class BeatEngine {
       }
     })();
     return this.marioKartLoading;
+  }
+
+  private preloadKiAttackSfx(): Promise<void> {
+    if (!this.ctx || this.kiAttackBuffers.length >= 2) return Promise.resolve();
+    if (this.kiAttackLoading) return this.kiAttackLoading;
+    this.kiAttackLoading = (async () => {
+      try {
+        const urls = [kiAttack1Url, kiAttack2Url];
+        const decoded: AudioBuffer[] = [];
+        for (const url of urls) {
+          const resp = await fetch(url);
+          const arr = await resp.arrayBuffer();
+          if (this.ctx) {
+            decoded.push(await this.ctx.decodeAudioData(arr));
+          }
+        }
+        if (decoded.length > 0) {
+          this.kiAttackBuffers = decoded;
+        }
+      } catch {
+        // ignore; HTMLAudio fallback remains available
+      } finally {
+        this.kiAttackLoading = null;
+      }
+    })();
+    return this.kiAttackLoading;
+  }
+
+  public playKiAttackSfx(): boolean {
+    if (this.sfxMuted) return false;
+    if (this.ctx && this.sfxGain && this.kiAttackBuffers.length > 0) {
+      const buf =
+        this.kiAttackBuffers[Math.floor(Math.random() * this.kiAttackBuffers.length)];
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const boost = this.ctx.createGain();
+      boost.gain.value = 1.25;
+      src.connect(boost);
+      boost.connect(this.sfxGain);
+      this.setBgmDucking(true);
+      src.onended = () => {
+        this.setBgmDucking(false);
+        try {
+          src.disconnect();
+          boost.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      src.start();
+      return true;
+    }
+
+    const fallbackUrls = [kiAttack1Url, kiAttack2Url];
+    const url = fallbackUrls[Math.floor(Math.random() * fallbackUrls.length)];
+    try {
+      const audio = new Audio(url);
+      audio.volume = Math.min(1, this.sfxVolume);
+      this.setBgmDucking(true);
+      audio.onended = () => this.setBgmDucking(false);
+      void audio.play().catch(() => this.setBgmDucking(false));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   public getMarioKartDurationMs(): number {
