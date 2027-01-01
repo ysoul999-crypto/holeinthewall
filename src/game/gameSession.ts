@@ -1359,8 +1359,8 @@ export class GameSession {
     this.questionIdx++;
 
     if (this.questionIdx >= this.deck.length) {
-      if (this.isChallenge) {
-        // Endless progression: enter inter-stage rest & ready break!
+      if (this.isChallenge || this.isVersus) {
+        // Endless / Versus progression: enter inter-stage rest & ready break until HP reaches 0!
         const nextStage = Math.min(TOTAL_STAGES, this.currentStage + 1);
         beatEngine.stopWallCycle();
         beatEngine.stopMusic();
@@ -1415,7 +1415,7 @@ export class GameSession {
       stage: this.startStage,
       highestStageReached: this.currentStage,
       questionsCleared: this.totalCleared,
-      totalQuestions: this.isChallenge ? this.totalCleared : this.deck.length,
+      totalQuestions: this.isChallenge || this.isVersus ? this.totalCleared : this.deck.length,
       score: this.p1.score,
       maxCombo: this.p1.maxCombo,
       avgFitRate: avgFit,
