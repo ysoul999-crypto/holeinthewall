@@ -764,34 +764,39 @@ function renderHud(snap: HudSnapshot): void {
   if (snap.phase === 'calibrating' || snap.phase === 'stage_break') {
     if (lastLeftHudKey !== 'hidden') {
       lastLeftHudKey = 'hidden';
+      leftEl.classList.remove('ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       leftEl.classList.add('hidden');
     }
     if (lastRightHudKey !== 'hidden') {
       lastRightHudKey = 'hidden';
+      rightEl.classList.remove('ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       rightEl.classList.add('hidden');
     }
   } else if (snap.mode === 'duo-versus' && snap.p2) {
+    const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
     const leftKey = `dv_${snap.p1.hp}_${snap.p1.sabotageEnergy}_${snap.p1.score}`;
     if (leftKey !== lastLeftHudKey) {
       lastLeftHudKey = leftKey;
-      leftEl.classList.remove('hidden');
-      const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
+      leftEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
+      leftEl.classList.add(kiClass(snap.p1.sabotageEnergy));
+      const readyTag = snap.p1.sabotageEnergy >= 70 ? ' <span style="color:#fde047;">⚡即將發射!</span>' : '';
       leftEl.innerHTML = `
-        <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP</div>
+        <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP${readyTag}</div>
         <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
-        <div class="sabotage-bar-wrap ${kiClass(snap.p1.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p1.sabotageEnergy)}" style="width:${snap.p1.sabotageEnergy}%"></div></div>
+        <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p1.sabotageEnergy}%"></div></div>
         <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p1.sabotageEnergy}%・${snap.p1.score.toLocaleString()}</div>
       `;
     }
     const rightKey = `dv2_${snap.p2.hp}_${snap.p2.sabotageEnergy}_${snap.p2.score}`;
     if (rightKey !== lastRightHudKey) {
       lastRightHudKey = rightKey;
-      rightEl.classList.remove('hidden');
-      const kiClass = (e: number) => (e >= 70 ? 'ki-lvl-3' : e >= 35 ? 'ki-lvl-2' : 'ki-lvl-1');
+      rightEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
+      rightEl.classList.add(kiClass(snap.p2.sabotageEnergy));
+      const readyTag = snap.p2.sabotageEnergy >= 70 ? ' <span style="color:#fde047;">⚡即將發射!</span>' : '';
       rightEl.innerHTML = `
-        <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP</div>
+        <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP${readyTag}</div>
         <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
-        <div class="sabotage-bar-wrap ${kiClass(snap.p2.sabotageEnergy)}"><div class="sabotage-bar-fill ${kiClass(snap.p2.sabotageEnergy)}" style="width:${snap.p2.sabotageEnergy}%"></div></div>
+        <div class="sabotage-bar-wrap"><div class="sabotage-bar-fill" style="width:${snap.p2.sabotageEnergy}%"></div></div>
         <div class="hud-mono" style="font-size:12px;margin-top:2px;">干擾充能 ${snap.p2.sabotageEnergy}%・${snap.p2.score.toLocaleString()}</div>
       `;
     }
@@ -800,7 +805,7 @@ function renderHud(snap: HudSnapshot): void {
     const leftKey = `s_${snap.p1.score}_${snap.p1.combo}_${showHp ? snap.p1.hp : -1}`;
     if (leftKey !== lastLeftHudKey) {
       lastLeftHudKey = leftKey;
-      leftEl.classList.remove('hidden');
+      leftEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       leftEl.innerHTML = `
         <div class="hud-mono hud-score">${snap.p1.score.toLocaleString()}</div>
         ${

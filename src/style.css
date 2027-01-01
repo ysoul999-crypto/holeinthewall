@@ -471,11 +471,53 @@ body.is-playing .top-right-controls {
 }
 
 .hud-box {
+  position: relative;
   background: rgba(15, 23, 42, 0.8);
   border: 1.5px solid rgba(148, 163, 184, 0.35);
   border-radius: 12px;
   padding: 6px 12px;
   backdrop-filter: blur(6px);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.hud-box.ki-lvl-2 {
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.7), 0 0 38px rgba(245, 158, 11, 0.38), inset 0 0 14px rgba(251, 191, 36, 0.25);
+  animation: kiFramePulse2 0.85s ease-in-out infinite alternate;
+}
+
+.hud-box.ki-lvl-3 {
+  border: 3px solid #fef08a;
+  background: rgba(30, 27, 45, 0.9);
+  box-shadow: 0 0 28px rgba(253, 224, 71, 0.98), 0 0 58px rgba(244, 114, 182, 0.82), inset 0 0 22px rgba(253, 224, 71, 0.42);
+  animation: kiFrameShake 0.14s infinite alternate, kiFramePulse3 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes kiFramePulse2 {
+  from {
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.55), 0 0 28px rgba(245, 158, 11, 0.28), inset 0 0 10px rgba(251, 191, 36, 0.18);
+  }
+  to {
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.88), 0 0 46px rgba(245, 158, 11, 0.5), inset 0 0 18px rgba(251, 191, 36, 0.32);
+  }
+}
+
+@keyframes kiFramePulse3 {
+  from {
+    box-shadow: 0 0 24px rgba(253, 224, 71, 0.9), 0 0 48px rgba(244, 114, 182, 0.7), inset 0 0 18px rgba(253, 224, 71, 0.35);
+  }
+  to {
+    box-shadow: 0 0 38px rgba(255, 255, 255, 1), 0 0 70px rgba(251, 191, 36, 0.95), 0 0 90px rgba(56, 189, 248, 0.7), inset 0 0 28px rgba(253, 224, 71, 0.55);
+  }
+}
+
+@keyframes kiFrameShake {
+  from {
+    transform: translate(-1px, -0.5px) scale(1.01);
+  }
+  to {
+    transform: translate(1px, 0.5px) scale(1.025);
+  }
 }
 
 .hud-mono {
@@ -532,54 +574,12 @@ body.is-playing .top-right-controls {
   overflow: hidden;
   border: 1.5px solid rgba(148, 163, 184, 0.35);
   margin-top: 4px;
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
-}
-
-.sabotage-bar-wrap.ki-lvl-2 {
-  border-color: #fbbf24;
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
-}
-
-.sabotage-bar-wrap.ki-lvl-3 {
-  border-color: #fef08a;
-  box-shadow: 0 0 22px rgba(253, 224, 71, 0.95), 0 0 40px rgba(244, 114, 182, 0.7);
-  animation: kiBarShake 0.16s infinite alternate;
 }
 
 .sabotage-bar-fill {
   height: 100%;
   background: linear-gradient(90deg, #38bdf8, #a855f7);
   transition: width 0.25s ease;
-}
-
-.sabotage-bar-fill.ki-lvl-2 {
-  background: linear-gradient(90deg, #a855f7, #ec4899, #fbbf24);
-  background-size: 200% 100%;
-  animation: kiFlow 0.9s linear infinite;
-}
-
-.sabotage-bar-fill.ki-lvl-3 {
-  background: linear-gradient(90deg, #fde047, #ffffff, #f472b6, #22d3ee, #fde047);
-  background-size: 250% 100%;
-  animation: kiFlow 0.45s linear infinite, kiPulse 0.3s infinite alternate;
-}
-
-@keyframes kiFlow {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
-}
-
-@keyframes kiBarShake {
-  from {
-    transform: translateY(-0.5px);
-  }
-  to {
-    transform: translateY(0.5px);
-  }
 }
 
 @keyframes kiPulse {
