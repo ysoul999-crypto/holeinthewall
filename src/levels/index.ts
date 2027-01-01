@@ -48,8 +48,8 @@ const STAGE_BANKS: Record<number, PoseDef[]> = {
   12: STAGE_6_POSES.slice(10, 22),
   13: STAGE_7_POSES.slice(0, 10),
   14: STAGE_7_POSES.slice(10, 20),
-  15: STAGE_8_POSES.slice(0, 10),
-  16: STAGE_8_POSES.slice(10, 22),
+  15: [...STAGE_8_POSES.slice(0, 10), ...STAGE_8_POSES.slice(22, 24)],
+  16: [...STAGE_8_POSES.slice(10, 22), ...STAGE_8_POSES.slice(24, 26)],
 };
 
 export function getStageConfig(stage: number): StageConfig {
