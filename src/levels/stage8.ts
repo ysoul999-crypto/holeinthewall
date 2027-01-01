@@ -498,4 +498,43 @@ export const STAGE_8_POSES: PoseDef[] = [
       rightLeg: [0.10, 0.09, 0.20, 0.18],
     }),
   },
+  {
+    id: 's8_27',
+    name: '側身抬膝頂拳跳',
+    funnyTag: '身體微後仰、單腳膝蓋抬平 90 度、雙手前舉出拳！',
+    stage: 8,
+    chiselSeed: 827,
+    allowMirror: true,
+    shapes: buildHumanoid({
+      scale: 0.93,
+      leanDeg: 10,
+      armR: 0.036,
+      legR: 0.044,
+      leftArm: [-0.08, -0.03, -0.14, -0.13],
+      rightArm: [-0.04, 0.02, -0.09, -0.08],
+      leftLeg: [-0.11, 0.0, -0.14, 0.17],
+      rightLeg: [-0.01, 0.17, -0.03, 0.34],
+    }),
+  },
+  {
+    id: 's8_28',
+    name: '超人水平燕式平衡',
+    funnyTag: '單腳垂直站立，身體與手腳水平伸直變身人形飛機！',
+    stage: 8,
+    chiselSeed: 828,
+    allowMirror: true,
+    shapes: [
+      // Standing support leg
+      { type: 'capsule', x1: 0.44, y1: 0.50, x2: 0.44, y2: 0.88, r: 0.050 },
+      // Horizontal torso & hips
+      { type: 'capsule', x1: 0.34, y1: 0.46, x2: 0.66, y2: 0.46, r: 0.068 },
+      // Head facing forward/right
+      { type: 'circle', cx: 0.72, cy: 0.44, r: 0.068 },
+      // Extended forward arm
+      { type: 'capsule', x1: 0.66, y1: 0.47, x2: 0.87, y2: 0.47, r: 0.038 },
+      // Back leg stretched horizontally & angled up at foot
+      { type: 'capsule', x1: 0.34, y1: 0.46, x2: 0.19, y2: 0.35, r: 0.046 },
+      { type: 'capsule', x1: 0.19, y1: 0.35, x2: 0.12, y2: 0.41, r: 0.038 },
+    ],
+  },
 ];
