@@ -308,13 +308,15 @@ export function buildShuffledDeck<T extends { id: string }>(
 export function groundShapesToFloor(shapes: HoleShape[]): HoleShape[] {
   const grounded: HoleShape[] = shapes.map((sh) => {
     if (sh.type === 'capsule') {
-      // Extend any lower-leg capsule that reaches y >= 0.78 all the way to the floor
-      if (sh.y2 >= 0.78) {
+      // Extend any lower-leg capsule that reaches y >= 0.70 all the way to the floor
+      if (sh.y2 >= 0.70 && sh.y2 >= sh.y1) {
         return { ...sh, y2: 1.02 };
       }
-      if (sh.y1 >= 0.78) {
+      if (sh.y1 >= 0.70 && sh.y1 > sh.y2) {
         return { ...sh, y1: 1.02 };
       }
+    } else if (sh.type === 'rect' && sh.y + sh.h >= 0.72) {
+      return { ...sh, h: Math.max(sh.h, 1.04 - sh.y) };
     }
     return sh;
   });
@@ -426,8 +428,12 @@ export function poseToQuestion(
     baseShapes = groundShapesToFloor(baseShapes);
   }
   if (versusMode) {
-    const p1Shapes = placeShapesInZone(baseShapes, 'p1', 0.54);
-    const p2Shapes = placeShapesInZone(baseShapes, 'p2', 0.54);
+    let p1Shapes = placeShapesInZone(baseShapes, 'p1', 0.54);
+    let p2Shapes = placeShapesInZone(baseShapes, 'p2', 0.54);
+    if (pose.stage <= 6) {
+      p1Shapes = groundShapesToFloor(p1Shapes);
+      p2Shapes = groundShapesToFloor(p2Shapes);
+    }
     return {
       id: pose.id,
       name: pose.name,
