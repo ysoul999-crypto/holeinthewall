@@ -537,4 +537,46 @@ export const STAGE_8_POSES: PoseDef[] = [
       { type: 'capsule', x1: 0.19, y1: 0.35, x2: 0.12, y2: 0.41, r: 0.038 },
     ],
   },
+  {
+    id: 's8_29',
+    name: '90度彎腰朝天踢',
+    funnyTag: '身體前傾 90 度雙手垂下，後腳往斜上方踢到最高！',
+    stage: 8,
+    chiselSeed: 829,
+    allowMirror: true,
+    shapes: [
+      // Standing leg
+      { type: 'capsule', x1: 0.51, y1: 0.51, x2: 0.51, y2: 0.88, r: 0.050 },
+      // Horizontal torso facing left
+      { type: 'capsule', x1: 0.31, y1: 0.49, x2: 0.53, y2: 0.49, r: 0.068 },
+      // Head at left
+      { type: 'circle', cx: 0.25, cy: 0.49, r: 0.068 },
+      // Arms hanging straight down
+      { type: 'capsule', x1: 0.31, y1: 0.52, x2: 0.31, y2: 0.72, r: 0.036 },
+      // High diagonal back kick up-right
+      { type: 'capsule', x1: 0.53, y1: 0.49, x2: 0.75, y2: 0.22, r: 0.048 },
+    ],
+  },
+  {
+    id: 's8_30',
+    name: '飛撲翹腳衝刺',
+    funnyTag: '單腳微蹲前撲伸手，後腳往後上方翹起！',
+    stage: 8,
+    chiselSeed: 830,
+    allowMirror: true,
+    shapes: [
+      // Support leg (slight bend)
+      { type: 'capsule', x1: 0.46, y1: 0.56, x2: 0.50, y2: 0.72, r: 0.050 },
+      { type: 'capsule', x1: 0.50, y1: 0.72, x2: 0.47, y2: 0.88, r: 0.046 },
+      // Forward-tilted torso
+      { type: 'capsule', x1: 0.36, y1: 0.52, x2: 0.58, y2: 0.45, r: 0.066 },
+      // Head
+      { type: 'circle', cx: 0.62, cy: 0.35, r: 0.068 },
+      // Forward-down reaching arms
+      { type: 'capsule', x1: 0.56, y1: 0.47, x2: 0.77, y2: 0.63, r: 0.038 },
+      // Back leg kicked up-left
+      { type: 'capsule', x1: 0.36, y1: 0.52, x2: 0.24, y2: 0.58, r: 0.046 },
+      { type: 'capsule', x1: 0.24, y1: 0.58, x2: 0.20, y2: 0.38, r: 0.042 },
+    ],
+  },
 ];
