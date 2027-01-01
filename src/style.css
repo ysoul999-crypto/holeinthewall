@@ -100,28 +100,43 @@ body.is-playing #game-canvas,
 /* Top-Right Global Controls */
 .top-right-controls {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  top: 14px;
+  right: 18px;
   z-index: 40;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
 }
 
 .icon-btn {
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid var(--border-subtle);
+  background: rgba(15, 23, 42, 0.86);
+  border: 2px solid rgba(148, 163, 184, 0.32);
   color: var(--text-main);
-  border-radius: 10px;
-  padding: 6px 10px;
+  border-radius: 999px;
+  padding: 7px 14px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.switch-circle-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .icon-btn:hover {
-  border-color: var(--gold);
+  transform: translateY(-2px);
+  border-color: #22d3ee;
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
 }
 
 /* Screen Overlays */
@@ -170,35 +185,193 @@ body.is-playing #game-canvas,
 .home-screen {
   justify-content: space-between;
   background-color: #090e1a;
+  padding: 18px 28px 20px;
 }
 
 .setup-screen {
   justify-content: space-between;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
+  background: radial-gradient(circle at 50% 0%, rgba(30, 58, 138, 0.38), rgba(9, 14, 26, 0.96) 72%);
+  padding: 18px 28px 20px;
 }
 
-.home-big-modes {
+/* Nintendo Switch style big tiles */
+.switch-tiles-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  gap: 22px;
   margin: auto 0;
+  width: 100%;
+  max-width: 820px;
+  align-self: center;
 }
 
-.player-card.hero-choice {
-  padding: 24px 26px;
-  min-height: 150px;
+.switch-tiles-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.switch-tiles-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 880px;
+}
+
+.switch-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
+  min-height: 210px;
+  padding: 24px 18px;
+  border-radius: 26px;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(160deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.94) 100%);
+  backdrop-filter: blur(14px);
+  color: #ffffff;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 12px 0 rgba(2, 6, 23, 0.72), 0 18px 36px rgba(0, 0, 0, 0.5);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.player-card.hero-choice h2 {
+.switch-tile:hover,
+.switch-tile:focus-visible {
+  transform: translateY(-6px) scale(1.025);
+  border-color: #22d3ee;
+  box-shadow: 0 14px 0 rgba(8, 51, 68, 0.85), 0 0 0 4px rgba(34, 211, 238, 0.35), 0 22px 40px rgba(34, 211, 238, 0.32);
+  outline: none;
+}
+
+.switch-tile:active {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: 0 6px 0 rgba(2, 6, 23, 0.8), 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.switch-tile.tile-solo {
+  background: linear-gradient(155deg, rgba(14, 116, 144, 0.88) 0%, rgba(15, 23, 42, 0.95) 85%);
+}
+
+.switch-tile.tile-duo {
+  background: linear-gradient(155deg, rgba(190, 24, 93, 0.84) 0%, rgba(15, 23, 42, 0.95) 85%);
+}
+
+.switch-tile.tile-gold {
+  background: linear-gradient(155deg, rgba(180, 83, 9, 0.88) 0%, rgba(15, 23, 42, 0.95) 85%);
+}
+
+.switch-tile-icon {
+  font-size: clamp(46px, 5.8vw, 66px);
+  line-height: 1;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+}
+
+.switch-tile-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(22px, 2.8vw, 32px);
+  letter-spacing: 1px;
+  color: #ffffff;
+}
+
+.switch-tile-tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: clamp(11px, 1.25vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+
+/* Switch top & bottom console bars */
+.switch-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-right: 104px;
+}
+
+.switch-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.14s ease;
+}
+
+.switch-back-btn:hover {
+  border-color: #22d3ee;
+  transform: translateX(-2px);
+}
+
+.switch-ticker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(10px);
+  font-size: 13px;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.switch-ticker:hover {
+  border-color: #fbbf24;
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.switch-stage-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.switch-ready-box {
+  margin: auto 0;
+  align-self: center;
+  width: 100%;
+  max-width: 680px;
+  padding: 26px 28px;
+  border-radius: 26px;
+  border: 2.5px solid rgba(34, 211, 238, 0.4);
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(12px);
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.switch-ready-box h3 {
+  margin: 6px 0 4px;
+  font-family: var(--display);
   font-size: clamp(24px, 3vw, 34px);
 }
 
-.player-card.hero-choice p {
-  font-size: clamp(13px, 1.4vw, 15px);
+.switch-ready-box p {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 
 .hero-header {
@@ -325,12 +498,12 @@ body.is-playing #game-canvas,
   color: var(--text-muted);
 }
 
-/* Stage Selector (16 stages compact grid) */
+/* Stage Selector (16 Switch-style square tiles) */
 .stage-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 @media (max-width: 900px) {
@@ -341,33 +514,43 @@ body.is-playing #game-canvas,
 
 .stage-chip {
   background: rgba(15, 23, 42, 0.9);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: 10px;
-  padding: 8px 10px;
+  border: 2.5px solid rgba(148, 163, 184, 0.28);
+  border-radius: 16px;
+  padding: 12px 6px;
   color: var(--text-main);
   cursor: pointer;
-  text-align: left;
+  text-align: center;
+  box-shadow: 0 5px 0 rgba(2, 6, 23, 0.72);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.stage-chip:hover:not(.locked) {
+  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.7);
 }
 
 .stage-chip.selected {
-  border-color: var(--gold);
-  background: rgba(251, 191, 36, 0.18);
+  border-color: #22d3ee;
+  background: linear-gradient(160deg, rgba(14, 116, 144, 0.65), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 5px 0 rgba(8, 51, 68, 0.9), 0 0 18px rgba(34, 211, 238, 0.45);
 }
 
 .stage-chip.locked {
-  opacity: 0.45;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
 .stage-chip .st-num {
-  font-family: var(--mono);
+  font-family: var(--display);
   font-weight: 900;
-  font-size: 13px;
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1.1;
 }
 
 .stage-chip .st-bpm {
   font-size: 11px;
   color: var(--text-muted);
+  margin-top: 2px;
 }
 
 .home-footer {

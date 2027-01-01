@@ -59,9 +59,10 @@ function buildShell(): void {
     <div class="stage-frame">
       <video id="cam-video" class="hidden" playsinline muted autoplay></video>
 
-      <!-- Top-Right Global Controls (single Settings button; all options inside Settings) -->
+      <!-- Top-Right Global Controls (Leaderboard & Settings circular Switch buttons) -->
       <div class="top-right-controls">
-        <button id="btn-open-settings" class="icon-btn" title="設定與排行榜">⚙️</button>
+        <button id="btn-open-lb" class="icon-btn switch-circle-btn" title="排行榜">🏆</button>
+        <button id="btn-open-settings" class="icon-btn switch-circle-btn" title="設定">⚙️</button>
       </div>
 
       <!-- SPLASH / LOGO SCREEN -->
@@ -73,66 +74,76 @@ function buildShell(): void {
         <button id="btn-press-start" class="btn-primary press-start-btn">▶ PRESS START・點擊進入</button>
       </div>
 
-      <!-- HOME SCREEN (Clean: Solo / Duo + Latest Record only) -->
+      <!-- PAGE 1: HOME SCREEN (Switch style: 2 huge tiles + 1-line record ticker) -->
       <div
         id="home-screen"
         class="screen home-screen hidden"
-        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.42) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
+        style="background-image: linear-gradient(180deg, rgba(9, 14, 26, 0.72) 0%, rgba(9, 14, 26, 0.36) 48%, rgba(9, 14, 26, 0.88) 100%), url('./hero-bg.jpg'); background-size: cover; background-position: center;"
       >
-        <div class="hero-header">
-          <div>
-            <h1 class="brand-title">HOLE IN THE WALL — 音遊派對</h1>
-            <p class="brand-sub">iOS Safari 最佳化・MediaPipe 去背體感・日綜《腦壁》現場版</p>
+        <div class="switch-topbar">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <h1 class="brand-title" style="font-size:clamp(20px,2.8vw,32px);">HOLE IN THE WALL</h1>
+            <span id="vision-badge" class="pill-badge">📷 待命中</span>
           </div>
-          <span id="vision-badge" class="pill-badge">📷 待命中</span>
         </div>
 
-        <!-- Step 1: Choose Solo or Duo to enter Setup page -->
-        <div class="home-big-modes">
-          <button id="tab-solo" class="player-card hero-choice">
-            <h2>🧍 單人模式 (SOLO)</h2>
-            <p>點擊進入：挑戰賽（100 HP 無盡推進）／ 積分賽（Stage 1～16）</p>
+        <div class="switch-tiles-row switch-tiles-2">
+          <button id="tab-solo" class="switch-tile tile-solo">
+            <span class="switch-tile-icon">🧍</span>
+            <h2 class="switch-tile-title">單人模式</h2>
+            <span class="switch-tile-tag">挑戰賽・積分賽</span>
           </button>
-          <button id="tab-duo" class="player-card hero-choice">
-            <h2>👯 雙人派對 (DUO)</h2>
-            <p>點擊進入：雙人合作挑戰 ／ 對戰干擾互害 ／ 團隊積分賽</p>
+          <button id="tab-duo" class="switch-tile tile-duo">
+            <span class="switch-tile-icon">👯</span>
+            <h2 class="switch-tile-title">雙人派對</h2>
+            <span class="switch-tile-tag">合作・對戰・積分</span>
           </button>
         </div>
 
-        <!-- Latest Broken Record Banner -->
-        <div id="home-latest-record" class="home-top3-card"></div>
+        <div id="home-latest-record" class="switch-ticker"></div>
       </div>
 
-      <!-- SETUP SCREEN (Page 2: Sub-mode + Stage 1-16 + Top 3 + Start) -->
+      <!-- PAGE 2: SUB-MODE SCREEN (Switch style: 2 or 3 huge tiles only) -->
+      <div
+        id="submode-screen"
+        class="screen setup-screen hidden"
+      >
+        <div class="switch-topbar">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <button id="btn-submode-back" class="switch-back-btn">← 返回</button>
+            <h2 id="submode-title" class="brand-title" style="font-size:clamp(20px,2.6vw,30px);">選擇模式</h2>
+          </div>
+        </div>
+
+        <div id="submode-grid" class="switch-tiles-row"></div>
+
+        <div style="text-align:center;font-size:13px;color:var(--text-muted);font-weight:700;">
+          點擊選擇要遊玩的模式
+        </div>
+      </div>
+
+      <!-- PAGE 3: SETUP / READY SCREEN (Stage 1-16 or Versus P1/P2 or Challenge Ready) -->
       <div id="setup-screen" class="screen setup-screen hidden">
-        <div>
-          <div class="hero-header">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <button id="btn-back-home" class="btn-secondary" style="padding:8px 14px;">← 返回首頁</button>
-              <h2 id="setup-title" class="brand-title" style="font-size:clamp(20px,2.6vw,30px);">單人模式設定</h2>
-            </div>
+        <div class="switch-topbar">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <button id="btn-back-home" class="switch-back-btn">← 返回</button>
+            <h2 id="setup-title" class="brand-title" style="font-size:clamp(20px,2.6vw,30px);">準備開始</h2>
           </div>
+        </div>
 
-          <div id="submode-grid" class="submode-grid"></div>
+        <div id="challenge-ready-wrap" class="switch-ready-box hidden"></div>
 
-          <div id="versus-players-wrap" class="hidden" style="margin-top:8px;"></div>
+        <div id="versus-players-wrap" class="hidden" style="margin-top:6px;"></div>
 
-          <div id="stage-selector-wrap">
-            <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">
-              選擇關卡 (Stage 1～16，每關 10 題，達 B 級自動解鎖下一關)：
-            </div>
-            <div id="stage-grid" class="stage-grid"></div>
-          </div>
-
-          <div id="home-top3-card" class="home-top3-card"></div>
+        <div id="stage-selector-wrap" class="hidden" style="margin:auto 0;">
+          <div id="stage-grid" class="stage-grid"></div>
+          <div id="stage-info-bar" class="switch-stage-info"></div>
         </div>
 
         <div class="home-footer">
-          <div style="font-size:12px;color:var(--text-muted);">
-            💡 iPhone 可用 Safari「加入主畫面」全螢幕遊玩，或 AirPlay 投放客廳電視！
-          </div>
-          <div style="display:flex;gap:10px;align-items:center;">
-            <button id="btn-demo-start" class="btn-secondary">🤖 無鏡頭模擬試玩</button>
+          <button id="btn-setup-lb" class="switch-back-btn" style="font-size:13px;">🏆 查看排行榜</button>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <button id="btn-demo-start" class="btn-secondary">🤖 無鏡頭試玩</button>
             <button id="btn-start-game" class="btn-primary">▶ 開始遊戲</button>
           </div>
         </div>
@@ -213,6 +224,13 @@ function bindGlobalEvents(): void {
   };
   document.getElementById('splash-screen')!.addEventListener('click', enterLobby);
 
+  document.getElementById('btn-open-lb')!.addEventListener('click', () => {
+    lbTab = getFullMode();
+    lbStageFilter = selectedStage;
+    renderLeaderboardModal();
+    document.getElementById('lb-modal')!.classList.remove('hidden');
+  });
+
   document.getElementById('btn-open-settings')!.addEventListener('click', () => {
     renderSettingsModal();
     document.getElementById('settings-modal')!.classList.remove('hidden');
@@ -222,21 +240,36 @@ function bindGlobalEvents(): void {
     playerMode = 'solo';
     if (subMode === 'versus') subMode = 'challenge';
     document.getElementById('home-screen')!.classList.add('hidden');
-    document.getElementById('setup-screen')!.classList.remove('hidden');
+    document.getElementById('setup-screen')!.classList.add('hidden');
+    document.getElementById('submode-screen')!.classList.remove('hidden');
     renderHomeSelectors();
   });
 
   document.getElementById('tab-duo')!.addEventListener('click', () => {
     playerMode = 'duo';
     document.getElementById('home-screen')!.classList.add('hidden');
-    document.getElementById('setup-screen')!.classList.remove('hidden');
+    document.getElementById('setup-screen')!.classList.add('hidden');
+    document.getElementById('submode-screen')!.classList.remove('hidden');
     renderHomeSelectors();
+  });
+
+  document.getElementById('btn-submode-back')!.addEventListener('click', () => {
+    document.getElementById('submode-screen')!.classList.add('hidden');
+    document.getElementById('home-screen')!.classList.remove('hidden');
+    renderHomeLatestRecord();
   });
 
   document.getElementById('btn-back-home')!.addEventListener('click', () => {
     document.getElementById('setup-screen')!.classList.add('hidden');
-    document.getElementById('home-screen')!.classList.remove('hidden');
-    renderHomeLatestRecord();
+    document.getElementById('submode-screen')!.classList.remove('hidden');
+    renderHomeSelectors();
+  });
+
+  document.getElementById('btn-setup-lb')!.addEventListener('click', () => {
+    lbTab = getFullMode();
+    lbStageFilter = selectedStage;
+    renderLeaderboardModal();
+    document.getElementById('lb-modal')!.classList.remove('hidden');
   });
 
   document.getElementById('btn-start-game')!.addEventListener('click', () => {
@@ -258,6 +291,7 @@ function bindGlobalEvents(): void {
     stopActiveGame();
     document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
+    document.getElementById('submode-screen')!.classList.add('hidden');
     document.getElementById('setup-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
     renderHomeLatestRecord();
@@ -268,137 +302,132 @@ function renderHomeLatestRecord(): void {
   const el = document.getElementById('home-latest-record');
   if (!el) return;
   const lb = loadLeaderboard();
-  const medals = ['🥇', '🥈', '🥉'];
 
-  const homeTabs: Array<{ id: FullGameMode; label: string }> = [
-    { id: 'solo-challenge', label: '單人挑戰' },
-    { id: 'solo-score', label: '單人積分' },
-    { id: 'duo-challenge', label: '雙人挑戰' },
-    { id: 'duo-versus', label: '雙人對戰' },
-    { id: 'duo-score', label: '雙人積分' },
-  ];
+  const soloBest = lb.soloChallenge[0];
+  const duoBest = lb.duoChallenge[0];
+  const vsBest = lb.duoVersus[0];
 
-  let itemsHtml = '';
-  if (homeTop3Tab === 'solo-challenge' || homeTop3Tab === 'duo-challenge') {
-    const rows = (homeTop3Tab === 'solo-challenge' ? lb.soloChallenge : lb.duoChallenge).slice(0, 3);
-    itemsHtml = [0, 1, 2]
-      .map((i) => {
-        const r = rows[i];
-        return r
-          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>Stage ${r.maxStage}・${r.questionsCleared} 題 (${r.score.toLocaleString()})</span></div>`
-          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
-      })
-      .join('');
-  } else if (homeTop3Tab === 'duo-versus') {
-    const rows = lb.duoVersus.slice(0, 3);
-    itemsHtml = [0, 1, 2]
-      .map((i) => {
-        const r = rows[i];
-        return r
-          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>${r.wins} 勝・剩 ${r.remainingHp} HP・干擾 ${r.sabotageHits}</span></div>`
-          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
-      })
-      .join('');
-  } else {
-    const source = homeTop3Tab === 'solo-score' ? lb.soloScore : lb.duoScore;
-    const rows = [...source].sort((a, b) => b.score - a.score).slice(0, 3);
-    itemsHtml = [0, 1, 2]
-      .map((i) => {
-        const r = rows[i];
-        return r
-          ? `<div class="top3-item rank-${i + 1}"><strong>${medals[i]} ${r.name}</strong><span>S${r.stage}・${r.score.toLocaleString()} 分 (${r.rank})</span></div>`
-          : `<div class="top3-item"><strong>${medals[i]} 虛位以待</strong><span style="color:var(--text-muted);">尚無紀錄</span></div>`;
-      })
-      .join('');
+  let summaryText = '尚無破關紀錄 — 快來挑戰第一名！';
+  if (soloBest) {
+    summaryText = `🥇 單人最高：${soloBest.name}（Stage ${soloBest.maxStage}・${soloBest.score.toLocaleString()} 分）`;
+  } else if (duoBest) {
+    summaryText = `🥇 雙人最高：${duoBest.name}（Stage ${duoBest.maxStage}・${duoBest.score.toLocaleString()} 分）`;
+  } else if (vsBest) {
+    summaryText = `🥇 對戰王：${vsBest.name}（${vsBest.wins} 勝）`;
   }
 
   el.innerHTML = `
-    <div class="home-top3-header" style="flex-wrap:wrap;gap:6px;">
-      <span>🏆 目前排行榜前三名</span>
-      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-        ${homeTabs
-          .map(
-            (t) =>
-              `<button class="lb-tab ${homeTop3Tab === t.id ? 'active' : ''}" data-hometab="${t.id}" style="padding:3px 8px;font-size:11px;">${t.label}</button>`,
-          )
-          .join('')}
-        <button id="btn-home-lb" class="icon-btn" style="padding:3px 10px;font-size:11px;">📋 完整榜單</button>
-      </div>
-    </div>
-    <div class="home-top3-list">${itemsHtml}</div>
+    <span style="font-weight:800;color:#fde047;">🏆 排行快報</span>
+    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${summaryText}</span>
+    <span style="color:#22d3ee;font-weight:800;">查看榜單 →</span>
   `;
 
-  el.querySelectorAll<HTMLButtonElement>('[data-hometab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      homeTop3Tab = btn.dataset.hometab as FullGameMode;
-      renderHomeLatestRecord();
-    });
-  });
-
-  document.getElementById('btn-home-lb')!.addEventListener('click', () => {
+  el.onclick = () => {
     lbTab = homeTop3Tab;
     renderLeaderboardModal();
     document.getElementById('lb-modal')!.classList.remove('hidden');
-  });
+  };
 }
 
 function renderHomeSelectors(): void {
   renderHomeLatestRecord();
-  const setupTitle = document.getElementById('setup-title');
-  if (setupTitle) {
-    setupTitle.textContent = playerMode === 'solo' ? '🧍 單人模式 — 選擇細項' : '👯 雙人派對 — 選擇細項';
+  const submodeTitle = document.getElementById('submode-title');
+  if (submodeTitle) {
+    submodeTitle.textContent = playerMode === 'solo' ? '🧍 單人模式' : '👯 雙人派對';
   }
 
   const subGrid = document.getElementById('submode-grid')!;
-  const subOptions: Array<{ id: SubMode; title: string; desc: string }> =
+  const subOptions: Array<{ id: SubMode; icon: string; title: string; tag: string; tone: string }> =
     playerMode === 'solo'
       ? [
           {
             id: 'challenge',
-            title: '🔥 單人・挑戰賽',
-            desc: '100 HP 血量制，從 Stage 1 無盡推進，紀錄最長存活關卡與題數',
+            icon: '🔥',
+            title: '無盡挑戰',
+            tag: '100 HP・闖關推進',
+            tone: 'tile-gold',
           },
           {
             id: 'score',
-            title: '🎯 單人・積分賽',
-            desc: '任選已解鎖關卡 (Stage 1～16)，每關 10 題快節奏 Combo 衝刺',
+            icon: '🎯',
+            title: '關卡積分',
+            tag: 'Stage 1～16・10 題衝分',
+            tone: 'tile-solo',
           },
         ]
       : [
           {
             id: 'challenge',
-            title: '🤝 雙人・挑戰賽',
-            desc: '共同 100 HP，雙人合作姿勢題庫，看兩人能撐到第幾關！',
+            icon: '🤝',
+            title: '合作挑戰',
+            tag: '共同 100 HP・雙人闖關',
+            tone: 'tile-solo',
           },
           {
             id: 'versus',
-            title: '⚔️ 雙人・對戰賽',
-            desc: 'P1 / P2 獨立 100 HP！PERFECT 充能與干擾球互害對手',
+            icon: '⚔️',
+            title: '雙人對戰',
+            tag: '干擾互害・P1 vs P2',
+            tone: 'tile-duo',
           },
           {
             id: 'score',
-            title: '🏆 雙人・積分賽',
-            desc: '任選 Stage 1～16（每關 10 題），計算雙人團隊總分與合體 Combo',
+            icon: '🏆',
+            title: '團隊積分',
+            tag: 'Stage 1～16・合體衝分',
+            tone: 'tile-gold',
           },
         ];
 
+  subGrid.className = `switch-tiles-row ${subOptions.length === 3 ? 'switch-tiles-3' : 'switch-tiles-2'}`;
   subGrid.innerHTML = subOptions
     .map(
       (opt) => `
-      <button class="submode-btn ${subMode === opt.id ? 'selected' : ''}" data-sub="${opt.id}">
-        <strong>${opt.title}</strong>
-        <span>${opt.desc}</span>
+      <button class="switch-tile ${opt.tone}" data-sub="${opt.id}">
+        <span class="switch-tile-icon">${opt.icon}</span>
+        <h3 class="switch-tile-title">${opt.title}</h3>
+        <span class="switch-tile-tag">${opt.tag}</span>
       </button>
     `,
     )
     .join('');
 
-  subGrid.querySelectorAll<HTMLButtonElement>('.submode-btn').forEach((btn) => {
+  subGrid.querySelectorAll<HTMLButtonElement>('[data-sub]').forEach((btn) => {
     btn.addEventListener('click', () => {
       subMode = btn.dataset.sub as SubMode;
+      document.getElementById('submode-screen')!.classList.add('hidden');
+      document.getElementById('setup-screen')!.classList.remove('hidden');
       renderHomeSelectors();
     });
   });
+
+  const setupTitle = document.getElementById('setup-title');
+  const titleMap: Record<FullGameMode, string> = {
+    'solo-challenge': '🔥 單人・無盡挑戰',
+    'solo-score': '🎯 單人・關卡積分',
+    'duo-challenge': '🤝 雙人・合作挑戰',
+    'duo-versus': '⚔️ 雙人・對戰賽',
+    'duo-score': '🏆 雙人・團隊積分',
+  };
+  if (setupTitle) {
+    setupTitle.textContent = titleMap[getFullMode()];
+  }
+
+  // Challenge Ready Box (for Challenge modes)
+  const challengeWrap = document.getElementById('challenge-ready-wrap')!;
+  const isChallengeMode = subMode === 'challenge';
+  challengeWrap.classList.toggle('hidden', !isChallengeMode);
+  if (isChallengeMode) {
+    const isSolo = playerMode === 'solo';
+    challengeWrap.innerHTML = `
+      <div style="font-size:48px;line-height:1;">${isSolo ? '🔥' : '🤝'}</div>
+      <h3>${isSolo ? '準備好挑戰極限了嗎？' : '雙人默契大考驗！'}</h3>
+      <p>${isSolo ? '100 HP 血量制，從 Stage 1 一路推進，每關 10 題' : '共同擁有 100 HP，雙人合作擺出姿勢，看看能撐到第幾關！'}</p>
+      <div id="home-top3-card" class="home-top3-card" style="text-align:left;"></div>
+    `;
+  } else {
+    challengeWrap.innerHTML = '';
+  }
 
   // Duo Versus player name inputs & saved player win-rate picker
   const versusPlayersWrap = document.getElementById('versus-players-wrap')!;
@@ -477,11 +506,20 @@ function renderHomeSelectors(): void {
         <button class="stage-chip ${selectedStage === cfg.stage ? 'selected' : ''} ${
           isLocked ? 'locked' : ''
         }" data-stage="${cfg.stage}" ${isLocked ? 'disabled' : ''}>
-          <div class="st-num">${isLocked ? '🔒 ' : ''}Stage ${cfg.stage}</div>
-          <div class="st-bpm">${cfg.bpm} BPM・${cfg.beatsPerWall}拍</div>
+          <div class="st-num">${isLocked ? '🔒' : cfg.stage}</div>
+          <div class="st-bpm">${cfg.bpm} BPM</div>
         </button>
       `;
     }).join('');
+
+    const infoBar = document.getElementById('stage-info-bar');
+    if (infoBar) {
+      const curCfg = STAGE_CONFIGS.find((c) => c.stage === selectedStage) ?? STAGE_CONFIGS[0];
+      infoBar.innerHTML = `
+        <span>🎮 Stage ${curCfg.stage}：${curCfg.title}</span>
+        <span style="color:#38bdf8;">${curCfg.bpm} BPM・${curCfg.beatsPerWall} 拍・10 題</span>
+      `;
+    }
 
     stageGrid.querySelectorAll<HTMLButtonElement>('.stage-chip:not(.locked)').forEach((chip) => {
       chip.addEventListener('click', () => {
@@ -590,6 +628,7 @@ async function startGameFlow(forceDemo: boolean): Promise<void> {
 
   document.body.classList.add('is-playing');
   document.getElementById('home-screen')!.classList.add('hidden');
+  document.getElementById('submode-screen')!.classList.add('hidden');
   document.getElementById('setup-screen')!.classList.add('hidden');
   document.getElementById('results-modal')!.classList.add('hidden');
   document.getElementById('game-screen')!.classList.remove('hidden');
@@ -1197,6 +1236,7 @@ function renderResultsModal(res: GameSessionResult): void {
     closeResultsModal();
     document.body.classList.remove('is-playing');
     document.getElementById('game-screen')!.classList.add('hidden');
+    document.getElementById('submode-screen')!.classList.add('hidden');
     document.getElementById('setup-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
     renderHomeLatestRecord();
