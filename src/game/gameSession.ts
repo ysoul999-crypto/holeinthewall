@@ -18,9 +18,10 @@ import {
   generateStageDeck,
   getStageConfig,
 } from '../levels';
+import { fitShapesToPlayerBody } from '../levels/poseBuilder';
 import { beatEngine } from '../audio/beatEngine';
 import { hostAnnouncer } from '../audio/announcer';
-import { MASK_W, visionSegmenter } from '../vision/segmenter';
+import { MASK_H, MASK_W, visionSegmenter } from '../vision/segmenter';
 import {
   StartButtonTarget,
   checkCalibrationReady,
@@ -187,6 +188,10 @@ export class GameSession {
 
   private p1Name = '玩家1';
   private p2Name = '玩家2';
+  private p1BodyScale = 1.0;
+  private p1BottomY = 0.88;
+  private p2BodyScale = 1.0;
+  private p2BottomY = 0.88;
   private renderer = new WallRenderer();
   private onHudUpdate: (snap: HudSnapshot) => void;
   private onFinish: (res: GameSessionResult) => void;
@@ -335,13 +340,102 @@ export class GameSession {
 
   private getActiveQuestionWithSabotage(): StageQuestion | null {
     const base = this.deck[this.questionIdx] ?? null;
-    if (!base || !this.settings.smallRoomMode) return base;
-    if (this.isDuo && base.p1Shapes && base.p2Shapes) {
-      const p1s = this.adaptShapesForSmallRoom(base.p1Shapes, 0.28);
-      const p2s = this.adaptShapesForSmallRoom(base.p2Shapes, 0.28);
+    if (!base) return null;
+    const keepGrounded = this.currentStage <= 6;
+
+    if (this.isVersus && base.p1Shapes && base.p2Shapes) {
+      let p1s = fitShapesToPlayerBody(base.p1Shapes, this.p1BodyScale, this.p1BottomY, keepGrounded);
+      let p2s = fitShapesToPlayerBody(base.p2Shapes, this.p2BodyScale, this.p2BottomY, keepGrounded);
+      if (this.settings.smallRoomMode) {
+        p1s = this.adaptShapesForSmallRoom(p1s, 0.28);
+        p2s = this.adaptShapesForSmallRoom(p2s, 0.28);
+      }
       return { ...base, shapes: [...p1s, ...p2s], p1Shapes: p1s, p2Shapes: p2s };
     }
-    return { ...base, shapes: this.adaptShapesForSmallRoom(base.shapes, 0.38) };
+
+    let shapes = fitShapesToPlayerBody(base.shapes, this.p1BodyScale, this.p1BottomY, keepGrounded);
+    if (this.settings.smallRoomMode) {
+      shapes = this.adaptShapesForSmallRoom(shapes, 0.38);
+    }
+    return { ...base, shapes };
+  }
+
+  private measureZoneBody(
+    playerMask: Uint8Array,
+    xStart: number,
+    xEnd: number,
+    lmCenterRange?: [number, number],
+  ): { bodyScale: number; bottomY: number } {
+    // Prefer PoseLandmarker head-to-ankle span so raised hands during calibration don't inflate height
+    const lms = visionSegmenter.activeLandmarks;
+    if (lms && lms.length > 0) {
+      for (const lm of lms) {
+        if (!lm || lm.length < 29) continue;
+        const cx = 1 - (lm[11].x + lm[12].x) * 0.5;
+        if (lmCenterRange && (cx < lmCenterRange[0] || cx > lmCenterRange[1])) continue;
+        const headTopY = Math.max(0.04, lm[0].y - 0.06);
+        const footBotY = Math.min(0.98, Math.max(lm[27].y, lm[28].y, lm[25].y, lm[26].y) + 0.03);
+        const bodyH = Math.max(0.38, footBotY - headTopY);
+        return {
+          bodyScale: Math.max(0.68, Math.min(1.06, bodyH / 0.72)),
+          bottomY: Math.max(0.76, Math.min(0.97, footBotY)),
+        };
+      }
+    }
+
+    // Fallback: measure 10th-percentile top to 98th-percentile bottom from binary mask
+    const rowCounts: number[] = [];
+    let total = 0;
+    for (let y = 0; y < MASK_H; y++) {
+      let c = 0;
+      const row = y * MASK_W;
+      for (let x = xStart; x < xEnd; x++) {
+        if (playerMask[row + x] === 1) c++;
+      }
+      rowCounts.push(c);
+      total += c;
+    }
+    if (total < 150) return { bodyScale: 1.0, bottomY: 0.88 };
+
+    let acc = 0;
+    let topRow = 0;
+    let botRow = MASK_H - 1;
+    for (let y = 0; y < MASK_H; y++) {
+      acc += rowCounts[y];
+      if (acc >= total * 0.08) {
+        topRow = y;
+        break;
+      }
+    }
+    acc = 0;
+    for (let y = MASK_H - 1; y >= 0; y--) {
+      acc += rowCounts[y];
+      if (acc >= total * 0.02) {
+        botRow = y;
+        break;
+      }
+    }
+    const bodyH = Math.max(0.38, (botRow - topRow) / MASK_H);
+    const botY = botRow / MASK_H;
+    return {
+      bodyScale: Math.max(0.68, Math.min(1.06, bodyH / 0.70)),
+      bottomY: Math.max(0.76, Math.min(0.97, botY)),
+    };
+  }
+
+  private calibratePlayerBodySizes(playerMask: Uint8Array): void {
+    if (this.isVersus) {
+      const m1 = this.measureZoneBody(playerMask, 0, MASK_W / 2, [0, 0.52]);
+      const m2 = this.measureZoneBody(playerMask, MASK_W / 2, MASK_W, [0.48, 1.0]);
+      this.p1BodyScale = m1.bodyScale;
+      this.p1BottomY = m1.bottomY;
+      this.p2BodyScale = m2.bodyScale;
+      this.p2BottomY = m2.bottomY;
+    } else {
+      const m = this.measureZoneBody(playerMask, 0, MASK_W);
+      this.p1BodyScale = m.bodyScale;
+      this.p1BottomY = m.bottomY;
+    }
   }
 
   private spawnOrbsForWall(): void {
@@ -515,6 +609,7 @@ export class GameSession {
       if (calib.ready) {
         this.calibHoldMs += dtMs;
         if (this.calibHoldMs >= 1600) {
+          this.calibratePlayerBodySizes(playerMask);
           this.beginCountdown();
         }
       } else {

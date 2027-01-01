@@ -280,6 +280,84 @@ export function placeShapesInZone(
 }
 
 /**
+ * Scales a pose's HoleShapes to match the player's calibrated body height & floor anchor
+ * so the wall hole fits the player's actual size instead of overscaling at impact.
+ */
+export function fitShapesToPlayerBody(
+  shapes: HoleShape[],
+  bodyScale: number,
+  anchorBottomY: number,
+  keepGrounded: boolean,
+): HoleShape[] {
+  if (Math.abs(bodyScale - 1.0) < 0.03 && Math.abs(anchorBottomY - 0.88) < 0.03) {
+    return shapes;
+  }
+
+  let minX = 1;
+  let maxX = 0;
+  for (const sh of shapes) {
+    if (sh.type === 'circle') {
+      minX = Math.min(minX, sh.cx - sh.r * 0.5625);
+      maxX = Math.max(maxX, sh.cx + sh.r * 0.5625);
+    } else if (sh.type === 'ellipse') {
+      minX = Math.min(minX, sh.cx - sh.rx);
+      maxX = Math.max(maxX, sh.cx + sh.rx);
+    } else if (sh.type === 'capsule') {
+      minX = Math.min(minX, sh.x1 - sh.r * 0.5625, sh.x2 - sh.r * 0.5625);
+      maxX = Math.max(maxX, sh.x1 + sh.r * 0.5625, sh.x2 + sh.r * 0.5625);
+    } else if (sh.type === 'rect') {
+      minX = Math.min(minX, sh.x);
+      maxX = Math.max(maxX, sh.x + sh.w);
+    } else if (sh.type === 'polygon') {
+      for (const [px] of sh.points) {
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+      }
+    }
+  }
+  const cx = minX <= maxX ? (minX + maxX) * 0.5 : 0.5;
+  const refBottomY = 0.88;
+  const sx = (x: number) => cx + (x - cx) * bodyScale;
+  const sy = (y: number) => anchorBottomY + (y - refBottomY) * bodyScale;
+  const sr = (r: number) => r * bodyScale;
+
+  const scaled = shapes.map((sh): HoleShape => {
+    switch (sh.type) {
+      case 'circle':
+        return { ...sh, cx: sx(sh.cx), cy: sy(sh.cy), r: sr(sh.r) };
+      case 'ellipse':
+        return { ...sh, cx: sx(sh.cx), cy: sy(sh.cy), rx: sr(sh.rx), ry: sr(sh.ry) };
+      case 'capsule':
+        return {
+          ...sh,
+          x1: sx(sh.x1),
+          y1: sy(sh.y1),
+          x2: sx(sh.x2),
+          y2: sy(sh.y2),
+          r: sr(sh.r),
+        };
+      case 'rect':
+        return {
+          ...sh,
+          x: sx(sh.x),
+          y: sy(sh.y),
+          w: sr(sh.w),
+          h: sr(sh.h),
+        };
+      case 'polygon':
+        return {
+          ...sh,
+          points: sh.points.map(([px, py]) => [sx(px), sy(py)] as [number, number]),
+        };
+      case 'svgPath':
+        return sh;
+    }
+  });
+
+  return keepGrounded ? groundShapesToFloor(scaled) : scaled;
+}
+
+/**
  * Fisher-Yates shuffle + ID deduplication, strictly returning `count` unique items.
  */
 export function buildShuffledDeck<T extends { id: string }>(
