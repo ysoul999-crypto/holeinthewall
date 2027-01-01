@@ -779,7 +779,7 @@ function renderHud(snap: HudSnapshot): void {
       lastLeftHudKey = leftKey;
       leftEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       leftEl.classList.add(kiClass(snap.p1.sabotageEnergy));
-      const readyTag = snap.p1.sabotageEnergy >= 70 ? ' <span style="color:#fde047;">⚡即將發射!</span>' : '';
+      const readyTag = snap.p1.sabotageEnergy >= 70 ? '<span class="arcade-ready-pill">⚡ MAX 即將發射!</span>' : '';
       leftEl.innerHTML = `
         <div style="font-size:12px;font-weight:800;color:#38bdf8;">P1 左側・${snap.p1.hp} HP${readyTag}</div>
         <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p1.hp <= 30 ? 'low' : ''}" style="width:${snap.p1.hp}%"></div></div>
@@ -792,7 +792,7 @@ function renderHud(snap: HudSnapshot): void {
       lastRightHudKey = rightKey;
       rightEl.classList.remove('hidden', 'ki-lvl-1', 'ki-lvl-2', 'ki-lvl-3');
       rightEl.classList.add(kiClass(snap.p2.sabotageEnergy));
-      const readyTag = snap.p2.sabotageEnergy >= 70 ? ' <span style="color:#fde047;">⚡即將發射!</span>' : '';
+      const readyTag = snap.p2.sabotageEnergy >= 70 ? '<span class="arcade-ready-pill">⚡ MAX 即將發射!</span>' : '';
       rightEl.innerHTML = `
         <div style="font-size:12px;font-weight:800;color:#f472b6;">P2 右側・${snap.p2.hp} HP${readyTag}</div>
         <div class="hp-bar-wrap"><div class="hp-bar-fill ${snap.p2.hp <= 30 ? 'low' : ''}" style="width:${snap.p2.hp}%"></div></div>
