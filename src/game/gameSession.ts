@@ -230,6 +230,7 @@ export class GameSession {
     beatEngine.setCallbacks(() => {
       this.kickPulse = 1.045;
     });
+    void beatEngine.startThemeMusic();
   }
 
   public updateSettings(settings: GameSettings): void {
@@ -266,6 +267,7 @@ export class GameSession {
 
   private beginCountdown(): void {
     this.stageSnapshots = [];
+    beatEngine.stopThemeMusic();
     hostAnnouncer.trigger('ready', { priority: true });
     void beatEngine.startMusic();
     this.beginWallCountdown();
@@ -1365,6 +1367,7 @@ export class GameSession {
         this.loadDeckForStage(nextStage);
         this.phase = 'stage_break';
         this.calibHoldMs = 0;
+        void beatEngine.startThemeMusic();
       } else {
         this.finishSession();
       }

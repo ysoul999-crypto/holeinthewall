@@ -2,6 +2,7 @@ import { JudgmentGrade, OrbKind, StageConfig } from '../types/game';
 import marioKartSfxUrl from '../../sound/mariokarts.mp3';
 import kiAttack1Url from '../../sound/ki_attack_1.wav';
 import kiAttack2Url from '../../sound/ki_attack_2.wav';
+import themeBgmUrl from '../../sound/theme.mp3';
 
 // Auto-discover all stageX.mp3 / stageX_a.mp3 / stageX_b.mp3 inside sound/bgm/
 const BGM_MODULES = import.meta.glob('../../sound/bgm/*.mp3', {
@@ -56,6 +57,12 @@ export class BeatEngine {
   private selectedStageUrl = new Map<number, string>();
   private activeBgmSource: AudioBufferSourceNode | null = null;
   private activeBgmStage = 0;
+
+  // Game lobby / calibration / stage-break theme music
+  private themeBuffer: AudioBuffer | null = null;
+  private themeLoading: Promise<void> | null = null;
+  private activeThemeSource: AudioBufferSourceNode | null = null;
+  private themeRequested = false;
 
   private bgmVolume = 0.75;
   private sfxVolume = 0.9;
@@ -430,7 +437,58 @@ export class BeatEngine {
     this.onBeatCallback = onBeat ?? null;
   }
 
+  public async startThemeMusic(): Promise<void> {
+    this.themeRequested = true;
+    const ctx = await this.ensureContext();
+    if (!this.themeRequested || this.isPlaying) return;
+
+    if (!this.themeBuffer) {
+      if (!this.themeLoading) {
+        this.themeLoading = (async () => {
+          try {
+            const resp = await fetch(themeBgmUrl);
+            const arr = await resp.arrayBuffer();
+            if (this.ctx) {
+              this.themeBuffer = await this.ctx.decodeAudioData(arr);
+            }
+          } catch {
+            // ignore load/decode failure
+          } finally {
+            this.themeLoading = null;
+          }
+        })();
+      }
+      await this.themeLoading;
+    }
+
+    if (!this.themeRequested || this.isPlaying || !this.themeBuffer || !this.ctx || !this.bgmFilter) {
+      return;
+    }
+    if (this.activeThemeSource) return;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.themeBuffer;
+    src.loop = true;
+    src.connect(this.bgmFilter);
+    src.start(ctx.currentTime + 0.02);
+    this.activeThemeSource = src;
+  }
+
+  public stopThemeMusic(): void {
+    this.themeRequested = false;
+    if (this.activeThemeSource) {
+      try {
+        this.activeThemeSource.stop();
+        this.activeThemeSource.disconnect();
+      } catch {
+        // ignore already stopped
+      }
+      this.activeThemeSource = null;
+    }
+  }
+
   public async startMusic(): Promise<void> {
+    this.stopThemeMusic();
     const ctx = await this.ensureContext();
     const pool = STAGE_BGM_POOL[this.stage];
     if (pool && pool.length > 0) {
@@ -449,6 +507,7 @@ export class BeatEngine {
   public stopMusic(): void {
     this.isPlaying = false;
     this.wallActive = false;
+    this.stopThemeMusic();
     this.stopStageBgmSource();
     if (this.timerId !== null) {
       clearInterval(this.timerId);
