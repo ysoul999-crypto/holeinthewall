@@ -563,11 +563,18 @@ export class WallRenderer {
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Classic All-Pink Brain Wall base (vibrant pink with subtle studio shading)
+    // 1. Classic Pink Brain Wall (Stages 1-11) or Golden-Yellow Brain Wall (Stages 12-16)
+    const isGoldWall = stageCfg.stage >= 12;
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#f472b6');
-    grad.addColorStop(0.5, '#e15b86');
-    grad.addColorStop(1, '#db4a78');
+    if (isGoldWall) {
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(0.5, '#facc15');
+      grad.addColorStop(1, '#eab308');
+    } else {
+      grad.addColorStop(0, '#f472b6');
+      grad.addColorStop(0.5, '#e15b86');
+      grad.addColorStop(1, '#db4a78');
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
@@ -585,10 +592,10 @@ export class WallRenderer {
     ctx.strokeRect(5, 5, w - 10, h - 10);
     ctx.restore();
 
-    // 4. Prepare 3D Extruded Depth Layer (light-pink/white styrofoam thickness, hole cut out so center stays 100% transparent!)
+    // 4. Prepare 3D Extruded Depth Layer (styrofoam thickness matching wall color, hole cut out!)
     const dCtx = this.wallDepthCtx;
     dCtx.clearRect(0, 0, w, h);
-    dCtx.fillStyle = '#fbcfe8';
+    dCtx.fillStyle = isGoldWall ? '#fef08a' : '#fbcfe8';
     dCtx.fillRect(0, 0, w, h);
     dCtx.save();
     dCtx.globalCompositeOperation = 'destination-out';
