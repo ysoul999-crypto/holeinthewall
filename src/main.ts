@@ -218,7 +218,7 @@ function bindGlobalEvents(): void {
   const enterLobby = () => {
     void beatEngine.ensureContext().then(() => {
       beatEngine.playStartCountdownBeep(true);
-      void beatEngine.preloadThemeMusic();
+      void beatEngine.startThemeMusic();
     });
     document.getElementById('splash-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
@@ -296,6 +296,7 @@ function bindGlobalEvents(): void {
     document.getElementById('setup-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
     renderHomeLatestRecord();
+    void beatEngine.startThemeMusic();
   });
 }
 
@@ -1241,6 +1242,7 @@ function renderResultsModal(res: GameSessionResult): void {
     document.getElementById('setup-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
     renderHomeLatestRecord();
+    void beatEngine.startThemeMusic();
   });
 
   document.getElementById('btn-res-retry')!.addEventListener('click', () => {
