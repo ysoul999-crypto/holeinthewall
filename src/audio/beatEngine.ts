@@ -437,29 +437,33 @@ export class BeatEngine {
     this.onBeatCallback = onBeat ?? null;
   }
 
+  public async preloadThemeMusic(): Promise<void> {
+    if (this.themeBuffer) return;
+    if (!this.themeLoading) {
+      this.themeLoading = (async () => {
+        try {
+          const ctx = await this.ensureContext();
+          const resp = await fetch(themeBgmUrl);
+          const arr = await resp.arrayBuffer();
+          if (this.ctx === ctx) {
+            this.themeBuffer = await ctx.decodeAudioData(arr);
+          }
+        } catch {
+          // ignore load/decode failure
+        } finally {
+          this.themeLoading = null;
+        }
+      })();
+    }
+    await this.themeLoading;
+  }
+
   public async startThemeMusic(): Promise<void> {
     this.themeRequested = true;
     const ctx = await this.ensureContext();
     if (!this.themeRequested || this.isPlaying) return;
 
-    if (!this.themeBuffer) {
-      if (!this.themeLoading) {
-        this.themeLoading = (async () => {
-          try {
-            const resp = await fetch(themeBgmUrl);
-            const arr = await resp.arrayBuffer();
-            if (this.ctx) {
-              this.themeBuffer = await this.ctx.decodeAudioData(arr);
-            }
-          } catch {
-            // ignore load/decode failure
-          } finally {
-            this.themeLoading = null;
-          }
-        })();
-      }
-      await this.themeLoading;
-    }
+    await this.preloadThemeMusic();
 
     if (!this.themeRequested || this.isPlaying || !this.themeBuffer || !this.ctx || !this.bgmFilter) {
       return;

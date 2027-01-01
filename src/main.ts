@@ -218,6 +218,7 @@ function bindGlobalEvents(): void {
   const enterLobby = () => {
     void beatEngine.ensureContext().then(() => {
       beatEngine.playStartCountdownBeep(true);
+      void beatEngine.preloadThemeMusic();
     });
     document.getElementById('splash-screen')!.classList.add('hidden');
     document.getElementById('home-screen')!.classList.remove('hidden');
