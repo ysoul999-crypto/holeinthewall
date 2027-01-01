@@ -1455,13 +1455,13 @@ function renderSettingsModal(): void {
 
     <div class="settings-grid">
       <div class="setting-card">
-        <strong>🎵 BGM 音樂音量 (${Math.round(settings.bgmVolume * 100)}%)</strong>
+        <strong>🎵 BGM 音樂音量 (<span id="set-bgm-vol-label">${Math.round(settings.bgmVolume * 100)}</span>%)</strong>
         <input id="set-bgm-vol" type="range" min="0" max="100" value="${Math.round(settings.bgmVolume * 100)}" />
         <label><input id="set-bgm-mute" type="checkbox" ${settings.bgmMuted ? 'checked' : ''} /> 靜音 BGM</label>
       </div>
 
       <div class="setting-card">
-        <strong>🔊 SFX 音效音量 (${Math.round(settings.sfxVolume * 100)}%)</strong>
+        <strong>🔊 SFX 音效音量 (<span id="set-sfx-vol-label">${Math.round(settings.sfxVolume * 100)}</span>%)</strong>
         <input id="set-sfx-vol" type="range" min="0" max="100" value="${Math.round(settings.sfxVolume * 100)}" />
         <label><input id="set-sfx-mute" type="checkbox" ${settings.sfxMuted ? 'checked' : ''} /> 靜音 SFX</label>
       </div>
@@ -1523,13 +1523,19 @@ function renderSettingsModal(): void {
   });
 
   document.getElementById('set-bgm-vol')!.addEventListener('input', (e) => {
-    settings.bgmVolume = Number((e.target as HTMLInputElement).value) / 100;
+    const val = Number((e.target as HTMLInputElement).value);
+    settings.bgmVolume = val / 100;
+    const lbl = document.getElementById('set-bgm-vol-label');
+    if (lbl) lbl.textContent = String(val);
     saveSettings(settings);
     syncAudioButtons();
   });
 
   document.getElementById('set-sfx-vol')!.addEventListener('input', (e) => {
-    settings.sfxVolume = Number((e.target as HTMLInputElement).value) / 100;
+    const val = Number((e.target as HTMLInputElement).value);
+    settings.sfxVolume = val / 100;
+    const lbl = document.getElementById('set-sfx-vol-label');
+    if (lbl) lbl.textContent = String(val);
     saveSettings(settings);
     syncAudioButtons();
   });
